@@ -46,7 +46,7 @@ drawn from [docs/charts/experiments.json](docs/charts/experiments.json) by
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/method-map-dark.png">
-  <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" src="docs/charts/method-map.png">
+  <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel, each in its own Flagsmith environment, and the three mixed flows meet in a face-off: Guided with Workbench's sign-in wins" src="docs/charts/method-map.png">
 </picture>
 
 <picture>
@@ -115,7 +115,7 @@ narrow result with a larger sample before rolling it out.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-faceoff-dark.png">
-  <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
+  <img alt="The three mixed flows side by side, each with the pieces its lane kept, and their Journey completed rates: at 10,000 reviewers Canvas's mix led, and with 30,000 Guided's and Canvas's mixes are level at 37.0% and 36.9%, with Guided's mix ahead on understanding the diff and on dead clicks, so it is the pick" src="docs/charts/swap-faceoff.png">
 </picture>
 
 **The pick is Guided with Workbench's sign-in screen**, and it is pinned in Development.
