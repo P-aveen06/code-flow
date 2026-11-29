@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { expectDemoVideo, expectFlagsmithStory } from "../test/flagsmithLanding";
 import type { Repo } from "../types";
 
 vi.mock("../config", () => ({ apiUrl: "https://flow.test" }));
@@ -55,6 +56,7 @@ describe("landing", () => {
     const downloadLink = [...container.querySelectorAll(".landing__actions a")]
       .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
     expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
+    expectDemoVideo(container.querySelector(".landing__actions"));
     const form = container.querySelector<HTMLFormElement>("#import form");
     expect(form?.querySelector('label[for="import-url"]')?.textContent).toBe("GitHub repository URL");
     expect(form?.querySelector('label[for="import-subdir"]')?.textContent).toBe("Subfolder (optional)");
@@ -65,19 +67,15 @@ describe("landing", () => {
     expect(document.activeElement?.id).toBe("import-url");
   });
 
-  it("explains the Production rollout, code flag checks, and Development previews", async () => {
+  it("explains the Flagsmith experiment and links to the setup guide from the story and top bar", async () => {
     await open();
 
-    const strip = container.querySelector('section[aria-labelledby="flags-use-title"]');
-    expect(strip?.querySelector("h2")?.textContent).toBe("How Flagsmith is used");
-    const cards = Array.from(strip?.querySelectorAll("article") ?? [], (card) => card.textContent);
-    expect(cards).toHaveLength(3);
-    expect(cards[0]).toContain("flow_view experiment");
-    expect(cards[0]).toContain("Overlay + summary won with a 30.6% relative lift in understanding");
-    expect(cards[0]).toContain("1,300 simulated reviewers. It rolled out in Production.");
-    expect(cards[1]).toContain("Flagsmith and OpenFeature flag checks in the code and shows which calls they guard");
-    expect(cards[2]).toContain("variant_preview");
-    expect(cards[2]).toContain("Development only");
+    expectFlagsmithStory(container.querySelector('section[aria-labelledby="flags-use-title"]'));
+    const setup = container.querySelector<HTMLAnchorElement>('.topbar a[href="/setup-flagsmith"]');
+    expect(setup?.textContent).toBe("Set up Flagsmith");
+    await act(async () => setup?.click());
+    expect(window.location.pathname).toBe("/setup-flagsmith");
+    expect(container.querySelector("h1")?.textContent).toBe("Set up Flagsmith");
   });
 
   it("keeps the hosted-demo notice off by default", async () => {

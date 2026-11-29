@@ -1,5 +1,5 @@
 // Flow C "Canvas" landing: a full-bleed hero with a picture of commit 10483a0, then the commit
-// strip, the Flagsmith cards and the analyzed repositories. "Sign in with GitHub" calls
+// strip, the Flagsmith story and the analyzed repositories. "Sign in with GitHub" calls
 // useSignIn().start(), so the sign-in piece decides what happens. The sign-in sheet is in SignIn.tsx.
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -15,6 +15,8 @@ import { useLandingRepos } from "../../hooks/useLandingRepos";
 import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { DemoVideoLink } from "../../ui/DemoVideoLink";
+import { FlagsmithStory } from "../../ui/FlagsmithStory";
 import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { AvatarMenu, CanvasBackground, Header, Icon, Pill } from "./kit";
 import { UrlFormC, openPublicUrlSheet } from "./SignIn";
@@ -75,7 +77,10 @@ export function LandingC() {
                 <Button variant="secondary" to={demoPath}>Open the Flagsmith demo</Button>
               </div>
               <Button variant="tertiary" className="fc-landing__paste" onClick={pasteUrl}>paste a public URL</Button>
-              <SkillDownloadLink className="btn btn--secondary" />
+              <div className="fc-landing__buttons">
+                <SkillDownloadLink className="btn btn--secondary" />
+                <DemoVideoLink className="btn btn--secondary" />
+              </div>
             </div>
           </div>
           <ProductPicture />
@@ -120,28 +125,7 @@ export function LandingC() {
 
           <section className="fc-landing__section" aria-labelledby="fc-landing-flags">
             <h2 id="fc-landing-flags" className="fc-landing__heading">How Flagsmith is used</h2>
-            <div className="fc-landing__flag-grid">
-              <article className="fc-landing__flag">
-                <p className="fc-landing__stat">30.6%</p>
-                <h3 className="fc-landing__flag-label"><code className="fc-landing__mono">flow_view</code> experiment</h3>
-                <p className="fc-landing__muted">
-                  Overlay + summary won with this relative lift in understanding across 1,300 simulated
-                  reviewers. Rolled out in Production.
-                </p>
-              </article>
-              <article className="fc-landing__flag">
-                <Icon name="branch" size={30} />
-                <h3 className="fc-landing__flag-title">Flag checks in the diagram</h3>
-                <p className="fc-landing__muted">
-                  Finds Flagsmith and OpenFeature flag checks in the code and shows which calls they guard.
-                </p>
-              </article>
-              <article className="fc-landing__flag">
-                <Icon name="layers" size={30} />
-                <h3 className="fc-landing__flag-title"><code className="fc-landing__mono">variant_preview</code></h3>
-                <p className="fc-landing__muted">Previews flow view and layout variants in Development only.</p>
-              </article>
-            </div>
+            <FlagsmithStory />
           </section>
 
           <section className="fc-landing__section" aria-labelledby="fc-landing-repos">

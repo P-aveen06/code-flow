@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { expectDemoVideo, expectFlagsmithStory } from "../../../test/flagsmithLanding";
 import type { Me, Repo } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { AppFlowTestProvider } from "../../AppFlowProvider";
@@ -123,6 +124,13 @@ function link(text: string) {
 }
 
 describe("flow B landing", () => {
+  it("shows the demo video and the Flagsmith experiment", async () => {
+    await open();
+
+    expectDemoVideo(container.querySelector(".fb-landing__actions"));
+    expectFlagsmithStory(container.querySelector(".fb-landing__flags")?.closest(".fb-panel") ?? null);
+  });
+
   it("shows the headline, the Flagsmith demo and the sign-in panel beside the product picture", async () => {
     await open();
 
