@@ -434,3 +434,43 @@ Changes:
 - Method map, panel 4: the same thin bracket over the combined segments of lanes B and C (no text, or "combined" in 13 px if it fits). Lane subtitles use `environment` (shrink to fit the left block).
 - Ladder: the swap stacking row now has `status: done`, no `planned_reviewers`, and an outcome; draw it as a normal done row.
 - Tests: distinct-round counting, the bracket helper (which tile indexes are combined per lane).
+
+---
+
+# Part 5: face-off results and final totals (29 Nov, 10:50 UTC)
+
+The face-off ran twice: an early 10,000-reviewer round (C's mix ahead at 96.3%), then a 30,000 confirmation in three batches with separate seeds (A and C level, B behind). `swap_stacking.faceoff` now holds the confirmation in the Part 2 shape, plus `seeds`, `secondary`, `verdict` and `early` (same shape as the arms block, with its own `reviewers` and `control`). Wording rule: call the 10,000 round an "early result" that the larger sample made more accurate; never "luck", "chance" or "fluke", and never say Flagsmith was wrong.
+
+## Face-off chart
+- Subtitle: "Each mixed flow keeps the pieces its lane chose. An early 10,000-reviewer result, made more accurate with 30,000."
+- Legend, baseline y 176, from x 64, like the other charts: a hollow dot (r 8, 2 px `muted` ring) + "10,000 reviewers: early result", then a solid `muted` dot + "30,000 reviewers: confirmation, three seeds" (20 px Inter Regular, `muted`).
+- Per row, two result lines: early at y − 46, confirmation at y − 2 (the composition strip stays where it is).
+  - Early: 1.5 px whisker at alpha 0.45 in the lane colour, hollow dot (r 8, 2 px ring in the lane colour, `bg` fill), and the value "35.7%" right of the whisker (16 px Inter Regular, `muted`).
+  - Confirmation: as Part 2 (2 px whisker, solid dot r 9, value 20 px SemiBold). The text under it reads "vs mix A: 46% to win · early 96%" for non-control arms (17 px `muted`).
+  - Small row tags right-aligned at x 1068: "10,000" on the early line and "30,000" on the confirmation line (14 px `muted`).
+  - All labels keep the `bg` box and must not run into the winner column (x ≥ 1710).
+- Under each composition strip (x 403, baseline y + 44, 16 px Inter Regular): the `secondary` metrics for that mix, "Diff understood 61.8% · Dead clicks 1.2 · Import completed 78.1%", in `text` on the winner's row and `muted` on the others.
+- Winner badge: aligned with the confirmation line (centre y − 2). Under it, `verdict` (15 px `muted`, wrapped to 136 px, left-aligned at x 1720); it must end above the next row's early line.
+- Steps: frame 1 strips only, frame 2 adds the early results (with the axis), frame 3 adds the confirmation, secondary metrics, badge and verdict. The step count is 3 when `early` is present, else 2.
+- SVG gids: `early-a` / `arm-a` (and b, c), `winner`, `verdict`.
+
+## Bump chart
+- When `faceoff.early` exists, the "Face-off: mixed flows" group gets two columns: "10,000" (from `early`) and "30,000" (from the confirmation). Group sample text: "mixed flows". The early column has `callout: "faceoff_early"` and the confirmation column `callout: "faceoff_confirm"` (texts in `bump.callouts`). Ranks and clear flags come from each column's rates and win probabilities vs A, as for every other column.
+- The outcome panel now reads `Mix A` with three lines; check it still fits its band (shrink lines to 17 px if needed).
+
+## Method map
+- Panel 4 caption is longer now (it explains the bracket): wrap it to the panel's width, two lines max, shrink to 15 px if needed.
+- Panel 5: with `winner` set, the big cylinder shows mix A solid, "Mix A wins" (18 px Inter SemiBold) under it, then the panel's `winner_note` (15 px `muted`). Scale text from the panel's `scale`.
+
+## Ladder and totals
+- The face-off row is a normal done row (40,000, its outcome).
+- Totals line: write "so far" only when `totals.final` is not true. With the data now: "398,500 simulated reviewers · 1,200,000+ flag requests · more than 24× the 50,000 requests a month on Flagsmith Cloud …" (keep the rest of the existing sentence).
+
+## README (on this branch)
+- Line with the method-map alt: replace "three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" with "three lanes swap pieces in parallel, each in its own Flagsmith environment, and the three mixed flows meet in a face-off: Guided with Workbench's sign-in wins".
+- swap-faceoff alt: "The three mixed flows side by side, each with the pieces its lane kept, and their Journey completed rates: at 10,000 reviewers Canvas's mix led, and with 30,000 Guided's and Canvas's mixes are level at 37.0% and 36.9%, with Guided's mix ahead on understanding the diff and on dead clicks, so it is the pick".
+
+## Tests
+- bump_data with `early`: two face-off columns with the right ranks (early C, A, B; confirmation A, C, B) and clear flags (early C clear, B not; confirmation B clear, C not).
+- Totals text without "so far" when final.
+- Face-off step count 3 with `early`.

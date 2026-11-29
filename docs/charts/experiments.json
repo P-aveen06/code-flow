@@ -15,10 +15,12 @@
     }
   },
   "totals": {
-    "reviewers": 248500,
-    "flag_requests_floor": 690000,
+    "reviewers": 398500,
+    "flag_requests_floor": 1200000,
     "cloud_free_requests_per_month": 50000,
-    "as_of": "so far: 29 Nov 2026, 05:50 UTC, with 12 swap-stacking rounds done"
+    "as_of": "final: 29 Nov 2026, after the face-off confirmation",
+    "final": true,
+    "uncounted_sent": 25000
   },
   "seed_caveat": "The 30,000 confirmation was sent as three batches of 10,000 that reused one random seed, so it holds fewer independent reviewers than its size suggests and its interval is narrower than it should be. Lane A of swap stacking re-tests the flow view with 10,000 independent reviewers.",
   "ladder": [
@@ -128,11 +130,10 @@
       "date": "29 Nov",
       "family": "app_flow",
       "name": "Face-off",
-      "question": "The three mixed flows, head to head",
-      "reviewers": null,
-      "outcome": null,
-      "status": "planned",
-      "planned_reviewers": 10000
+      "question": "The three mixed flows: 10,000, then 30,000 to confirm",
+      "reviewers": 40000,
+      "outcome": "Canvas's mix led at 10,000; with 30,000 the two are level. Mix A picked.",
+      "status": "done"
     }
   ],
   "bump": {
@@ -550,13 +551,16 @@
       "early_canvas": "Early result: Canvas ahead at 98% with 1,000 reviewers",
       "confirm_guided": "Larger sample: Guided's flow view is best",
       "ablation_tie": "Tie once 4 pieces are off",
-      "stacking_kept": "No Workbench or Canvas piece reached 95%, so Guided's stayed"
+      "stacking_kept": "No Workbench or Canvas piece reached 95%, so Guided's stayed",
+      "faceoff_early": "Early result: Canvas's mix ahead at 96% with 10,000",
+      "faceoff_confirm": "With 30,000 the two are level; Mix A picked"
     },
     "outcome": {
       "flow": "a",
-      "title": "Flow A (Guided)",
+      "title": "Mix A",
       "lines": [
-        "chosen for Production",
+        "Guided with",
+        "Workbench's sign-in",
         "pinned in Development"
       ]
     }
@@ -643,8 +647,8 @@
     }
   },
   "swap_stacking": {
-    "status": "running",
-    "as_of": "29 Nov 2026, 07:42 UTC: all three lanes done, face-off running",
+    "status": "done",
+    "as_of": "29 Nov 2026: all three lanes and the face-off done",
     "reviewers_per_round": 10000,
     "threshold": 95,
     "pieces": [
@@ -1766,8 +1770,92 @@
         ]
       }
     ],
-    "faceoff": null,
-    "faceoff_planned_reviewers": 10000,
+    "faceoff": {
+      "reviewers": 30000,
+      "control": "a",
+      "seeds": "three batches of 10,000, each with its own seed",
+      "arms": {
+        "a": {
+          "rate": 37.0,
+          "exposures": 10234
+        },
+        "b": {
+          "rate": 32.5,
+          "exposures": 9896,
+          "win": 0.0,
+          "lift": [
+            -12.2,
+            -15.6,
+            -8.9
+          ]
+        },
+        "c": {
+          "rate": 36.9,
+          "exposures": 9870,
+          "win": 45.6,
+          "lift": [
+            -0.2,
+            -3.8,
+            3.4
+          ]
+        }
+      },
+      "secondary": {
+        "diff_understood": {
+          "label": "Diff understood",
+          "unit": "%",
+          "a": 61.8,
+          "b": 55.5,
+          "c": 60.3
+        },
+        "dead_clicks": {
+          "label": "Dead clicks",
+          "unit": "",
+          "a": 1.2,
+          "b": 1.7,
+          "c": 1.5
+        },
+        "import_completed": {
+          "label": "Import completed",
+          "unit": "%",
+          "a": 78.1,
+          "b": 73.2,
+          "c": 77.4
+        }
+      },
+      "early": {
+        "reviewers": 10000,
+        "control": "a",
+        "arms": {
+          "a": {
+            "rate": 35.7,
+            "exposures": 3376
+          },
+          "b": {
+            "rate": 35.1,
+            "exposures": 3312,
+            "win": 30.0,
+            "lift": [
+              -1.7,
+              -8.1,
+              4.7
+            ]
+          },
+          "c": {
+            "rate": 37.9,
+            "exposures": 3312,
+            "win": 96.3,
+            "lift": [
+              6.1,
+              -0.6,
+              12.7
+            ]
+          }
+        }
+      },
+      "winner": "a",
+      "verdict": "Level on journeys; ahead on diff understood and dead clicks"
+    },
     "note": "Lanes B and C ran rounds 1-5 in Lane B / Lane C; rounds 6-11 ran as one combined round per lane (six pieces split at once, each its own Flagsmith experiment) in clean copies Lane B2 / Lane C2. In B/C rounds 1-5 the sign-in screen was a random a/b/c mix for every reviewer (a copied experiment rule): unbiased, a bit noisier."
   },
   "method": {
@@ -1849,16 +1937,17 @@
       {
         "id": "lanes",
         "title": "Three lanes in parallel",
-        "caption": "Same 11 rounds at the same time, in 3 Flagsmith environments. A swap stays only at 95% or more.",
+        "caption": "Each lane in its own Flagsmith environment, side by side. A swap stays only at 95% or more. Bracket: six pieces in one combined round.",
         "scale": "10,000 per round"
       },
       {
         "id": "faceoff",
         "title": "Face-off",
         "caption": "The three mixed flows meet",
-        "scale": "10,000 reviewers",
+        "scale": "10,000, then 30,000 to confirm",
         "placeholder": "Runs after the lanes finish",
-        "best": "Best mixed flow"
+        "best": "Best mixed flow",
+        "winner_note": "Guided with Workbench's sign-in"
       }
     ],
     "arrows": [
