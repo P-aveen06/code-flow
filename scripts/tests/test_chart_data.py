@@ -15,11 +15,14 @@ from chart_data import (
     bump_data,
     clear_flags,
     column_interval,
+    combined_tile_indexes,
     dodge,
     estimate,
     interval_points,
+    ladder_rows,
     load_data,
     ranks,
+    swap_reviewers,
     validate,
 )
 
@@ -170,9 +173,9 @@ def test_lane_cells_follow_piece_order_and_preserve_evidence(data):
         "swapped",
         "held",
         "held",
-        "running",
-        "pending",
-        "pending",
+        "held",
+        "held",
+        "held",
     ]
     assert cells["a"][5]["kept"] == "b"
     assert cells["b"][0]["kept"] == "a"
@@ -234,18 +237,49 @@ def faceoff_data(data):
 
 
 def test_swap_counts_and_ladder_resolution(data, faceoff_data):
-    from chart_data import ladder_rows, swap_reviewers
-
-    assert swap_reviewers(faceoff_data) == 150000
+    assert swap_reviewers(faceoff_data) == 260000
     faceoff_data["swap_stacking"]["faceoff"] = None
-    assert swap_reviewers(data) == 120000
+    assert swap_reviewers(data) == 230000
     row = next(row for row in ladder_rows(data) if row["id"] == "swap_stacking")
-    assert row["reviewers"] == 120000
-    assert row["planned_reviewers"] == 330000
-    assert data["ladder"][-2]["reviewers"] == "from_swap"
+    assert row["reviewers"] == 180000
+    assert row["status"] == "done"
+    assert "planned_reviewers" not in row
+    assert data["ladder"][-2]["reviewers"] == 180000
     for lane in data["swap_stacking"]["lanes"]:
         lane["rounds"] = []
     assert swap_reviewers(data) == 0
+
+
+def test_swap_reviewers_counts_distinct_round_labels():
+    data = {
+        "swap_stacking": {
+            "reviewers_per_round": 10000,
+            "lanes": [
+                {"rounds": [{"round": "B1"}, {"round": "B2 combined"}, {"round": "B2 combined"}]},
+                {"rounds": [{"round": "C1 combined"}, {"round": "C1 combined"}]},
+            ],
+        },
+    }
+    assert swap_reviewers(data) == 30000
+    data["ladder"] = [{"id": "swap_stacking", "reviewers": "from_swap"}]
+    assert ladder_rows(data)[0]["reviewers"] == 30000
+
+
+def test_ladder_prefers_explicit_swap_reviewers():
+    data = {"ladder": [{"id": "swap_stacking", "reviewers": 180000}]}
+    assert ladder_rows(data) == data["ladder"]
+
+
+def test_combined_tile_indexes_follow_each_chart_order(data):
+    swap = data["swap_stacking"]
+    tile_order = [piece["id"] for piece in swap["pieces"]]
+    journey_order = data["method"]["journey_order"]
+    lane_a, lane_b, lane_c = swap["lanes"]
+    assert combined_tile_indexes(lane_a, tile_order) == []
+    assert combined_tile_indexes(lane_a, journey_order) == []
+    for lane in (lane_b, lane_c):
+        assert combined_tile_indexes(lane, tile_order) == [5, 6, 7, 8, 9, 10]
+        assert combined_tile_indexes(lane, journey_order) == [1, 6, 7, 8, 9, 10]
 
 
 def test_faceoff_arms_feed_bump_and_absolute_intervals(faceoff_data):
@@ -327,8 +361,8 @@ def test_method_segments_follow_journey_and_preserve_evidence(data):
     }
     assert by_piece["landing_layout"]["state"] == "solid"
     assert by_piece["landing_layout"]["ring"] is False
-    assert by_piece["font_family"]["state"] == "running"
-    assert by_piece["font_weight"]["state"] == "faded"
+    assert by_piece["font_family"]["state"] == "solid"
+    assert by_piece["font_weight"]["state"] == "solid"
     assert by_piece["font_weight"]["fill"] == "flow_a"
     for lane in data["swap_stacking"]["lanes"]:
         source = method_lane_segments(data, lane["id"])

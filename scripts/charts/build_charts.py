@@ -22,6 +22,7 @@ from chart_data import (
     Point,
     bump_data,
     clear_flags,
+    combined_tile_indexes,
     dodge,
     faceoff_interval,
     interval_points,
@@ -1006,21 +1007,27 @@ def intervals(c: Canvas, data: dict, step: int | None = None) -> None:
 
 def swap_footer(c: Canvas, data: dict, faceoff: bool = False) -> None:
     """Explain the simulated evidence and the lane or face-off method."""
-    footers(
-        c,
-        [
-            (
-                "Simulated reviewers: behaviour comes from simulator/experiments/app_flow.yaml, "
-                "so these runs test the method and Flagsmith's analysis, not real users."
-            ),
-            "Mixed flows come from the three swap-stacking lanes; the face-off splits app_flow "
-            "three ways and maps each ui_ piece to its lane's choice."
-            if faceoff
-            else f"{data['swap_stacking']['reviewers_per_round']:,} reviewers per round, each sender with its own random seed. "
-            "Percentages: Flagsmith's chance that a swap beats the lane's own piece on Journey completed.",
-        ],
-        [1000, 1026],
+    swap = data["swap_stacking"]
+    details = (
+        "Mixed flows come from the three swap-stacking lanes; the face-off splits app_flow "
+        "three ways and maps each ui_ piece to its lane's choice."
+        if faceoff
+        else f"{swap['reviewers_per_round']:,} reviewers per round, each sender with its own random seed. "
+        "Percentages: Flagsmith's chance that a swap beats the lane's own piece on Journey completed."
     )
+    with svg_group(c, "footer"):
+        c.text(
+            64,
+            1000,
+            "Simulated reviewers: behaviour comes from simulator/experiments/app_flow.yaml, "
+            "so these runs test the method and Flagsmith's analysis, not real users.",
+            17,
+            color="muted",
+            width=1792,
+        )
+        c.text(64, 1026, details, 17, color="muted", width=1792)
+        if not faceoff and swap.get("note"):
+            c.text(64, 1054, swap["note"], 15, color="muted", width=1792)
 
 
 def flow_label(c: Canvas, data: dict, lane: dict, y: float, mixed: bool = False) -> None:
@@ -1038,7 +1045,36 @@ def flow_label(c: Canvas, data: dict, lane: dict, y: float, mixed: bool = False)
         color="muted",
     )
     if not mixed:
-        c.text(122, y + 31, f"Flagsmith: {lane['environment']}", 17, color="muted", width=275)
+        c.text(122, y + 31, lane["environment"], 17, color="muted", width=250)
+
+
+def foreground_line(c: Canvas, xs: list[float], ys: list[float], width: float = 1) -> None:
+    """Draw a connector above its background."""
+    for artist in c.line(xs, ys, "muted", width):
+        artist.set_zorder(3.5)
+
+
+def combined_round_brackets(
+    c: Canvas,
+    indexes: list[int],
+    left: float,
+    pitch: float,
+    tile_width: float,
+    y: float,
+    label: str = "",
+) -> None:
+    """Bracket adjacent combined tiles without spanning other pieces."""
+    spans: list[list[int]] = []
+    for index in indexes:
+        if not spans or index != spans[-1][-1] + 1:
+            spans.append([])
+        spans[-1].append(index)
+    for span in spans:
+        start = left + span[0] * pitch
+        end = left + span[-1] * pitch + tile_width
+        foreground_line(c, [start, start, end, end], [y + 6, y, y, y + 6], width=1.5)
+        if label:
+            c.text((start + end) / 2, y - 8, label, 14, color="muted", ha="center")
 
 
 def swap_tile(
@@ -1145,8 +1181,8 @@ def lanes(c: Canvas, data: dict, step: int | None = None) -> None:
     c.text(
         64,
         124,
-        "Each lane starts from one whole flow in its own Flagsmith environment. Each round tries "
-        "the other two flows' version of one piece; a swap stays only if Flagsmith is at least "
+        "Each lane starts from one whole flow in its own Flagsmith environment. For each piece, "
+        "we test the other two flows' versions. A swap stays only if Flagsmith is at least "
         "95% sure it beats the lane's own.",
         21,
         color="muted",
@@ -1156,21 +1192,36 @@ def lanes(c: Canvas, data: dict, step: int | None = None) -> None:
     lanes_legend(c, data)
     swap = data["swap_stacking"]
     cells_by_lane = lane_cells(data)
+    first_x, pitch, tile_width = 420, 114, 80
+    piece_ids = [piece["id"] for piece in swap["pieces"]]
     for index, piece in enumerate(swap["pieces"]):
-        x = 420 + 114 * index
+        x = first_x + pitch * index
         c.text(x, 252, str(index + 1), 15, "Medium", "muted", ha="center")
         c.text(x, 284 + 22 * (index % 2), piece["label"], 17, color="muted", ha="center", width=145)
     for lane, y in zip(swap["lanes"], [410, 620, 830]):
         flow_label(c, data, lane, y)
         c.line([380, 1600], [y - 18] * 2)
+        cells = cells_by_lane[lane["id"]]
+        combined = combined_tile_indexes(lane, piece_ids)
+        if combined and (step is None or combined[-1] < step):
+            has_swap = any(cells[index]["state"] == "swapped" for index in combined)
+            combined_round_brackets(
+                c,
+                combined,
+                first_x - tile_width / 2,
+                pitch,
+                tile_width,
+                y - (104 if has_swap else 88),
+                f"one combined round, {swap['reviewers_per_round']:,} reviewers",
+            )
         visible = []
-        for index, cell in enumerate(cells_by_lane[lane["id"]]):
+        for index, cell in enumerate(cells):
             if step is not None and index >= step:
                 cell = {**cell, "state": "pending", "kept": None, "win": {}}
             visible.append(cell)
-            x = 420 + 114 * index
+            x = first_x + pitch * index
             with svg_group(c, f"tile-{lane['id']}-{index + 1:02d}"):
-                swap_tile(c, cell, x, y - 18, 80)
+                swap_tile(c, cell, x, y - 18, tile_width)
                 if cell["win"]:
                     for line, challenger in enumerate(
                         flow for flow in "abc" if flow != lane["baseline"]
@@ -1184,7 +1235,7 @@ def lanes(c: Canvas, data: dict, step: int | None = None) -> None:
                             color="muted",
                         )
         finished = sum(cell["state"] in ("held", "swapped") for cell in visible)
-        c.text(1620, y - 42, f"{finished} of {len(visible)} rounds", 19, "SemiBold", width=236)
+        c.text(1620, y - 42, f"{finished} of {len(visible)} pieces", 19, "SemiBold", width=236)
         swaps = [cell for cell in visible if cell["state"] == "swapped"]
         if swaps:
             c.text(1620, y - 12, "Swapped in:", 17, color="muted")
@@ -1315,12 +1366,6 @@ def faceoff(c: Canvas, data: dict, step: int | None = None) -> None:
     swap_footer(c, data, faceoff=True)
 
 
-def method_line(c: Canvas, xs: list, ys: list, color: str = "muted", width: float = 1) -> None:
-    """Keep concept connectors above their panel backgrounds."""
-    for artist in c.line(xs, ys, color, width):
-        artist.set_zorder(3.5)
-
-
 def tint(color: str | tuple, target: str, amount: float) -> tuple:
     """Mix colors for the cylinder's curved faces and translucent states."""
     return tuple(a * (1 - amount) + b * amount for a, b in zip(to_rgb(color), to_rgb(target)))
@@ -1417,10 +1462,16 @@ def draw_cylinder(
                         )
                     c.ax.add_patch(patch)
                 if segment["ring"]:
+                    # Keep the outline clear of neighboring fills and outlines.
+                    ring_left, ring_right = left - 3, left + pitch + 3
+                    if index > 0:
+                        ring_left = left + (2 if segments[index - 1]["ring"] else 0.5)
+                    if index + 1 < len(segments):
+                        ring_right = left + pitch - (2 if segments[index + 1]["ring"] else 0.5)
                     c.panel(
-                        left - 3,
+                        ring_left,
                         y - height / 2 - 3,
-                        pitch + 6,
+                        ring_right - ring_left,
                         height + 6,
                         "none",
                         3,
@@ -1525,7 +1576,7 @@ def method_whole(c: Canvas, data: dict) -> None:
         if flow == "b":
             c.panel(1030, y + 17, 42, 26, "none", 13, edgecolor=c.colors["muted"], linewidth=0.72)
             c.text(1051, y + 30, "out", 15, color="muted", ha="center", va="center")
-    method_line(c, [1107, 1116, 1116, 1107], [330, 330, 470, 470], "muted")
+    foreground_line(c, [1107, 1116, 1116, 1107], [330, 330, 470, 470])
     c.text(1132, 400, "too close", 14, color="muted", rotation=90, ha="center", va="center")
     c.text(660, 530, data["method"]["panels"][1]["result"], 18, "Medium", width=480, wrap=True)
 
@@ -1563,9 +1614,13 @@ def method_single_pieces(c: Canvas, data: dict) -> None:
 
 
 def method_lanes(c: Canvas, data: dict) -> None:
-    for i, piece in enumerate(method_pieces(data)):
+    pieces = method_pieces(data)
+    piece_ids = [piece["id"] for piece in pieces]
+    left, length = 300, 820
+    pitch = length / len(pieces)
+    for i, piece in enumerate(pieces):
         c.text(
-            300 + (i + 0.5) * 820 / 11,
+            left + (i + 0.5) * pitch,
             711,
             piece["label"],
             14,
@@ -1575,17 +1630,20 @@ def method_lanes(c: Canvas, data: dict) -> None:
             ha="center",
             va="top",
         )
-    method_line(c, [290, 282, 282, 290], [766, 766, 941, 941], "muted")
-    c.text(266, 853, "in parallel", 14, color="muted", rotation=90, ha="center", va="center")
-    for lane, y in zip(data["swap_stacking"]["lanes"], (778, 861, 944)):
+    foreground_line(c, [290, 282, 282, 290], [778, 778, 958, 958])
+    c.text(266, 868, "in parallel", 14, color="muted", rotation=90, ha="center", va="center")
+    for lane, y in zip(data["swap_stacking"]["lanes"], (778, 868, 958)):
         method_node(c, 108, y - 4, lane["baseline"], 16)
         c.text(137, y - 3, f"Lane {lane['id'].upper()}", 19, "SemiBold")
-        c.text(96, y + 23, f"Flagsmith: {lane['environment']}", 14, color="muted")
+        c.text(96, y + 23, lane["environment"], 14, color="muted", width=154)
         segments = method_lane_segments(data, lane["id"])
-        draw_cylinder(c, 300, y, 820, 44, segments, f"lane-{lane['id']}")
+        draw_cylinder(c, left, y, length, 44, segments, f"lane-{lane['id']}")
+        combined = combined_tile_indexes(lane, piece_ids)
+        has_swap = any(segments[index]["ring"] for index in combined)
+        combined_round_brackets(c, combined, left, pitch, pitch, y - (56 if has_swap else 38))
         for i, segment in enumerate(segments):
             if segment["ring"]:
-                x = 300 + (i + 0.5) * 820 / 11
+                x = left + (i + 0.5) * pitch
                 c.panel(x - 24, y - 45, 48, 22, c.colors["text"], 11, linewidth=0)
                 c.text(x, y - 34, "swap", 13, "SemiBold", "bg", ha="center", va="center")
         c.text(1145, y + 5, f"{len(lane['rounds'])} / {len(segments)}", 16, "Medium", "muted")

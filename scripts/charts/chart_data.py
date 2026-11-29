@@ -91,16 +91,23 @@ def lane_cells(data: dict) -> dict[str, list[dict]]:
     return result
 
 
+def combined_tile_indexes(lane: dict, piece_ids: list[str]) -> list[int]:
+    """Return the indexes of combined-round pieces in the chart's display order."""
+    combined_pieces = {round_["piece"] for round_ in lane["rounds"] if round_.get("combined")}
+    return [index for index, piece in enumerate(piece_ids) if piece in combined_pieces]
+
+
 def swap_reviewers(data: dict) -> int:
-    """Count completed lane rounds and any completed face-off reviewers."""
+    """Count reviewers once per completed round, plus any face-off reviewers."""
     swap = data["swap_stacking"]
-    return sum(len(lane["rounds"]) for lane in swap["lanes"]) * swap["reviewers_per_round"] + (
+    rounds = {round_["round"] for lane in swap["lanes"] for round_ in lane["rounds"]}
+    return len(rounds) * swap["reviewers_per_round"] + (
         swap["faceoff"]["reviewers"] if swap.get("faceoff") else 0
     )
 
 
 def ladder_rows(data: dict) -> list[dict]:
-    """Resolve derived reviewer counts without changing the source evidence."""
+    """Keep explicit reviewer counts and resolve rows marked for a derived count."""
     return [
         {
             **row,
