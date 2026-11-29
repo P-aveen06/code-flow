@@ -15,6 +15,9 @@ import { repoPath } from "../../../router";
 import type { Me, Repo, RepoStatus } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { Button } from "../../ui/Button";
+import { DemoVideoLink } from "../../ui/DemoVideoLink";
+import { FlagsmithStory } from "../../ui/FlagsmithStory";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Header, Icon, Panel, Table, TableRow } from "./kit";
 import { GitHubBody, LandingSharedContext, PublicUrlForm } from "./SignIn";
 import type { Account, LandingShared, UrlImport } from "./SignIn";
@@ -62,6 +65,8 @@ export function LandingB() {
               <Button to={`${repoPath("Flagsmith__flagsmith")}?commit=${DEMO_COMMIT_PREFIX}`}>
                 <Icon name="flow" />Open the Flagsmith demo<Icon name="arrow-right" />
               </Button>
+              <SkillDownloadLink className="btn btn--secondary" />
+              <DemoVideoLink className="btn btn--secondary" />
             </div>
             <ProductPicture />
           </div>
@@ -215,32 +220,7 @@ function RepoRow({ repo }: { repo: Repo }) {
 function FlagsNotes() {
   return (
     <Panel title={<span className="fb-landing__panel-title"><Icon name="flag" />How Flagsmith is used</span>}>
-      <ul className="fb-landing__flags">
-        <li className="fb-landing__flag">
-          <Icon name="flow" />
-          <div>
-            <h3 className="fb-landing__flag-title"><code>flow_view</code> experiment</h3>
-            <p>
-              Overlay + summary won with a <strong>30.6% relative lift</strong> in understanding among 1,300
-              simulated reviewers. Rolled out in Production.
-            </p>
-          </div>
-        </li>
-        <li className="fb-landing__flag">
-          <Icon name="flag" />
-          <div>
-            <h3 className="fb-landing__flag-title">Flag checks in the diagram</h3>
-            <p>Finds Flagsmith and OpenFeature flag checks and shows which calls they guard.</p>
-          </div>
-        </li>
-        <li className="fb-landing__flag">
-          <Icon name="columns" />
-          <div>
-            <h3 className="fb-landing__flag-title"><code>variant_preview</code></h3>
-            <p>Previews flow view and layout variants in Development only.</p>
-          </div>
-        </li>
-      </ul>
+      <div className="fb-landing__flags"><FlagsmithStory /></div>
     </Panel>
   );
 }

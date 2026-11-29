@@ -4,6 +4,7 @@ import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectDemoVideo, expectFlagsmithStory } from "../../../test/flagsmithLanding";
 import type { Me, Repo } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { AppFlowTestProvider } from "../../AppFlowProvider";
@@ -110,6 +111,13 @@ function buttonWithText(text: string) {
 }
 
 describe("Flow A landing", () => {
+  it("shows the demo video and the Flagsmith experiment", async () => {
+    await show(<LandingA />);
+
+    expectDemoVideo(container.querySelector(".fa-landing__actions"));
+    expectFlagsmithStory(container.querySelector('section[aria-labelledby="flags-use-title"]'));
+  });
+
   it("starts the sign-in piece from its main button and links to no GitHub page itself", async () => {
     await show(<LandingA />);
 
@@ -126,6 +134,9 @@ describe("Flow A landing", () => {
     expect(container.querySelector(".fa-landing__login")?.textContent).toBe("@demo-user");
     expect(container.querySelector("a[href='/github']")?.textContent).toContain("Choose a repository");
     expect(buttonWithText("Sign in with GitHub")).toBeUndefined();
+    const downloadLink = [...container.querySelectorAll(".fa-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
 
     await act(async () => buttonWithText("Sign out")?.click());
     expect(signOutSpy).toHaveBeenCalledTimes(1);

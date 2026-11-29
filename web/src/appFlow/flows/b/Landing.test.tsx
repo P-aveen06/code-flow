@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { expectDemoVideo, expectFlagsmithStory } from "../../../test/flagsmithLanding";
 import type { Me, Repo } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { AppFlowTestProvider } from "../../AppFlowProvider";
@@ -123,12 +124,22 @@ function link(text: string) {
 }
 
 describe("flow B landing", () => {
+  it("shows the demo video and the Flagsmith experiment", async () => {
+    await open();
+
+    expectDemoVideo(container.querySelector(".fb-landing__actions"));
+    expectFlagsmithStory(container.querySelector(".fb-landing__flags")?.closest(".fb-panel") ?? null);
+  });
+
   it("shows the headline, the Flagsmith demo and the sign-in panel beside the product picture", async () => {
     await open();
 
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit changes");
     expect(container.querySelector("h1")?.textContent).toContain("your code’s flow");
     expect(link("Open the Flagsmith demo").getAttribute("href")).toBe("/repo/Flagsmith__flagsmith?commit=47c774b");
+    const downloadLink = [...container.querySelectorAll(".fb-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
     expect(container.querySelector(".fb-landing__shot img")?.getAttribute("src")).toBe("/four-sections-overview.webp");
     expect(container.querySelector("#signin-panel")?.closest(".fb-landing__aside")).not.toBeNull();
   });

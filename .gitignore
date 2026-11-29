@@ -25,3 +25,7 @@ examples/flagsmith/
 .DS_Store
 .idea/
 .vscode/
+
+# MVP Fit Check local cohorts
+/.runs/
+/skills/mvp-fit-check/.runs/

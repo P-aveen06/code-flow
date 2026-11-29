@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { expectDemoVideo, expectFlagsmithStory } from "../../../test/flagsmithLanding";
 import type { Me, Repo } from "../../../types";
 import { AppFlowTestProvider } from "../../AppFlowProvider";
 import type { SignInState } from "../../SignInContext";
@@ -122,11 +123,21 @@ afterEach(async () => {
 });
 
 describe("LandingC", () => {
+  it("shows the demo video and the Flagsmith experiment", async () => {
+    await render();
+
+    expectDemoVideo(container.querySelector(".fc-landing__actions"));
+    expectFlagsmithStory(container.querySelector('section[aria-labelledby="fc-landing-flags"]'));
+  });
+
   it("reads the landing journey once and shows the headline with the sign-in button", async () => {
     await render();
     expect(useLandingJourney).toHaveBeenCalledTimes(1);
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit");
     expect(control("Sign in with GitHub")).not.toBeNull();
+    const downloadLink = [...container.querySelectorAll(".fc-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
   });
 
   it("the sign-in button calls useSignIn().start()", async () => {

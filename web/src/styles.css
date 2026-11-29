@@ -209,11 +209,13 @@ button { font: inherit; }
   background: var(--color-border-strong);
 }
 .landing__shot img { display: block; width: 100%; height: auto; }
-.landing__flags { display: grid; gap: var(--space-3); }
-.landing__flags-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.landing__flags-grid .card { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4); }
-.landing__flags-grid p { color: var(--color-text-muted); }
-.landing__flags-grid code { color: var(--color-accent-hover); }
+.landing__flags { display: grid; gap: var(--space-3); min-width: 0; }
+.landing__flags .flagsmith-story {
+  padding: clamp(var(--space-3), 3vw, var(--space-5));
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
 .landing__import { display: grid; gap: var(--space-4); min-width: 0; scroll-margin-block: var(--space-5); }
 
 .card {
@@ -1015,8 +1017,6 @@ body:has(.graph-panel--maximized) { overflow: hidden; }
   .landing { padding: var(--space-6) var(--space-4) var(--space-7); }
   .landing__hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
   .landing__lead h1 { font-size: var(--text-3xl); }
-  .landing__flags-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .landing__flags-grid .card { padding: var(--space-2) var(--space-3); }
   .import-card fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .import-card__url { grid-column: 1 / -1; }
 }
@@ -1044,9 +1044,6 @@ body:has(.graph-panel--maximized) { overflow: hidden; }
   .landing__lead p { font-size: var(--text-body); }
   .landing__actions .btn { font-size: var(--text-small); }
   .landing__shot-caption { padding-block: var(--space-1); }
-  .landing__flags-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .landing__flags-grid .card:first-child { grid-column: 1 / -1; }
-  .landing__flags-grid p { font-size: var(--text-small); }
   .repositories { gap: var(--space-3); padding: var(--space-4); }
   .repo-list li { padding-block-start: var(--space-2); }
 }
