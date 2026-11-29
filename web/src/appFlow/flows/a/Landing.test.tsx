@@ -126,6 +126,9 @@ describe("Flow A landing", () => {
     expect(container.querySelector(".fa-landing__login")?.textContent).toBe("@demo-user");
     expect(container.querySelector("a[href='/github']")?.textContent).toContain("Choose a repository");
     expect(buttonWithText("Sign in with GitHub")).toBeUndefined();
+    const downloadLink = [...container.querySelectorAll(".fa-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
 
     await act(async () => buttonWithText("Sign out")?.click());
     expect(signOutSpy).toHaveBeenCalledTimes(1);

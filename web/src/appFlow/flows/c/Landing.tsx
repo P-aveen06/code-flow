@@ -15,6 +15,7 @@ import { useLandingRepos } from "../../hooks/useLandingRepos";
 import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { AvatarMenu, CanvasBackground, Header, Icon, Pill } from "./kit";
 import { UrlFormC, openPublicUrlSheet } from "./SignIn";
 import "./entry.css";
@@ -74,6 +75,7 @@ export function LandingC() {
                 <Button variant="secondary" to={demoPath}>Open the Flagsmith demo</Button>
               </div>
               <Button variant="tertiary" className="fc-landing__paste" onClick={pasteUrl}>paste a public URL</Button>
+              <SkillDownloadLink className="btn btn--secondary" />
             </div>
           </div>
           <ProductPicture />

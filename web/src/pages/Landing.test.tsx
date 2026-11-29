@@ -52,6 +52,9 @@ describe("landing", () => {
     expect(container.querySelector('a[aria-label="Open Flagsmith/flagsmith"]')?.getAttribute("href"))
       .toBe("/repo/Flagsmith__flagsmith");
     expect(container.querySelector('a[href="#import"]')?.textContent).toBe("Analyze your own repo");
+    const downloadLink = [...container.querySelectorAll(".landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
     const form = container.querySelector<HTMLFormElement>("#import form");
     expect(form?.querySelector('label[for="import-url"]')?.textContent).toBe("GitHub repository URL");
     expect(form?.querySelector('label[for="import-subdir"]')?.textContent).toBe("Subfolder (optional)");

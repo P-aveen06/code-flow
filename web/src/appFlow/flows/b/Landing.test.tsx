@@ -129,6 +129,9 @@ describe("flow B landing", () => {
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit changes");
     expect(container.querySelector("h1")?.textContent).toContain("your code’s flow");
     expect(link("Open the Flagsmith demo").getAttribute("href")).toBe("/repo/Flagsmith__flagsmith?commit=47c774b");
+    const downloadLink = [...container.querySelectorAll(".fb-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
     expect(container.querySelector(".fb-landing__shot img")?.getAttribute("src")).toBe("/four-sections-overview.webp");
     expect(container.querySelector("#signin-panel")?.closest(".fb-landing__aside")).not.toBeNull();
   });

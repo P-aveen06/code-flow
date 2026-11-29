@@ -1,4 +1,5 @@
 import { AppLink } from "../AppLink";
+import { SkillDownloadLink } from "../appFlow/ui/SkillDownloadLink";
 import { repoPath } from "../router";
 
 const PRODUCT_SHOT = "/four-sections-overview.webp";
@@ -16,6 +17,7 @@ export function LandingHero() {
             Open the Flagsmith demo
           </AppLink>
           <a href="#import" className="btn">Analyze your own repo</a>
+          <SkillDownloadLink className="btn" />
         </div>
       </div>
       <figure className="landing__shot">
