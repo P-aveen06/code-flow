@@ -8,6 +8,10 @@ def _short_name(node_id: str) -> str:
     return node_id.split(":", 1)[-1]
 
 
+def _noun(count: int) -> str:
+    return "function" if count == 1 else "functions"
+
+
 def _counts(diff: GraphDiff) -> str:
     parts = []
     for status, nodes in (
@@ -17,8 +21,7 @@ def _counts(diff: GraphDiff) -> str:
     ):
         count = len(nodes)
         if count:
-            noun = "function" if count == 1 else "functions"
-            parts.append(f"{count} {status}" if parts else f"{count} {noun} {status}")
+            parts.append(f"{count} {status}" if parts else f"{count} {_noun(count)} {status}")
     return ", ".join(parts)
 
 
