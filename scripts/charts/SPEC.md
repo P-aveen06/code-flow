@@ -192,3 +192,118 @@ drawn from [docs/charts/experiments.json](docs/charts/experiments.json) by
 ```
 
 Change nothing else in the README.
+
+---
+
+# Part 2: swap stacking (added 29 Nov)
+
+Swap stacking is the newest stage. Three lanes run in parallel, each in its
+own Flagsmith environment (lane A in Development, lanes B and C in copies of
+it). A lane starts from one whole flow (its baseline). Each round tries the
+other two flows' version of one piece against the lane's own; a swap is kept
+only when Flagsmith gives it at least a 95% chance to beat the lane's own
+piece on Journey completed. 10,000 simulated reviewers per round, each sender
+with its own random seed. After all three lanes, the three mixed flows meet
+in a face-off.
+
+These charts are also going to be animated for the demo video, so every
+chart must be able to render a partial state (see "Build steps").
+
+## Data: `swap_stacking` in experiments.json
+
+```json
+"swap_stacking": {
+  "status": "running",                 // "running" or "done"
+  "reviewers_per_round": 10000,
+  "threshold": 95,
+  "pieces": [ { "id": "flow_view_layout", "label": "Flow view" }, ... ],   // lane round order, 11
+  "lanes": [
+    {
+      "id": "a", "baseline": "a", "environment": "Development",
+      "running": "colours",              // piece id of the round in progress, or null
+      "rounds": [
+        {
+          "piece": "flow_view_layout", "round": "swap A1 rerun",
+          "rates": { "a": 36.8, "b": 31.0, "c": 35.5 },        // Journey completed %, keyed by whose piece it is
+          "exposures": { "a": 3339, "b": 3330, "c": 3331 },    // optional
+          "win": { "b": 0.0, "c": 13.0 },                       // vs the lane's baseline piece
+          "lift": { "b": [-15.8, -20.1, -11.5], "c": [...] },   // optional, [lift, low, high]
+          "kept": "a"
+        }
+      ]
+    },
+    { "id": "b", "baseline": "b", "environment": "Lane B", ... },
+    { "id": "c", "baseline": "c", "environment": "Lane C", ... }
+  ],
+  "faceoff": null                        // see the face-off chart for its shape
+}
+```
+
+`chart_data.py` additions (tested):
+- `lane_cells(data)`: for each lane, one cell per piece in `pieces` order with state `held` (kept == baseline), `swapped` (kept != baseline), `running` (piece == lane.running) or `pending`.
+- Validation: every round's piece is in `pieces`; `kept` is one of a, b, c; a `swapped` cell must have win[kept] >= threshold, a `held` cell must have no challenger at or above it (raise with the lane and piece named).
+- `swap_reviewers(data)`: rounds done × reviewers_per_round, plus the face-off's reviewers when present.
+- `ladder` rows may now have `reviewers` (done so far) and `planned_reviewers`; the swap stacking row takes its `reviewers` from `swap_reviewers` when the row says `"reviewers": "from_swap"`.
+
+## Chart 4: the three lanes (`swap-lanes.png`)
+
+- Title: "Swap stacking: three lanes, run in parallel"
+- Subtitle (wrap to 2 lines, 21 px, `muted`; move the legend down to fit): "Each lane starts from one whole flow in its own Flagsmith environment. Each round tries the other two flows' version of one piece; a swap stays only if Flagsmith is at least 95% sure it beats the lane's own."
+- Legend (one row under the subtitle): the three flow dots and names; then a small held tile "Lane's own piece kept", a small swapped tile "Swap won (≥ 95%)", a small dashed tile "Running or next".
+- Grid: 11 piece columns, x from 420 to 1560 (pitch 114). Column header above the first lane: round number ("1" … "11", 15 px Inter Medium, `muted`) and the piece label under it (17 px Inter Regular, `muted`, staggered on two baselines like the bump chart if neighbours would touch).
+- Three lane rows, row centres at y 410, 620, 830 (adjust so the block sits between the headers at about y 300 and the footer).
+- Lane label (x 64): a solid node (radius 22) in the baseline flow's colour with its letter in white, then to its right "Lane A" (26 px Inter SemiBold, `text`), "Starts from Guided" (19 px, `muted`) and "Flagsmith: Development" (17 px, `muted`) on three lines.
+- Thin 1 px `grid` connector along each lane row behind the tiles (the lane's timeline).
+- Cells, one per piece, tile 80 x 80 px with 14 px corners, centred on (column x, row centre - 18):
+  - `held`: fill = baseline colour blended 18% over `bg`, 2.5 px ring in the baseline colour, the letter in `text` (28 px Inter Bold).
+  - `swapped`: solid fill in the kept flow's colour, white letter, plus a 3 px `text` ring 5 px outside the tile, and a small pill above the tile, "swap", 14 px Inter SemiBold on `text` fill with `bg` letters.
+  - `running`: 2 px dashed `muted` outline, no fill, "running" in 14 px `muted` in the middle.
+  - `pending`: 1.5 px dashed `grid` outline, empty.
+- Evidence under each finished tile (two lines, 15 px Inter Regular, `muted`, centred): for each challenger, a 6 px dot in its flow colour then "B 0%" style text (its win probability vs the lane's own, rounded to whole percent; write "<1%" and ">99%" at the ends). Challenger order: a, b, c, skipping the baseline.
+- Right summary column, x 1620 to 1856, per lane, centred on the row: "8 of 11 rounds" (19 px Inter SemiBold, `text`), then "Swapped in:" and the list of swaps as "B's sign-in" (one per line, 17 px, `text`), or "No swaps so far" / "No swaps" (17 px, `muted`).
+- Footer line 1: "Simulated reviewers: behaviour comes from simulator/experiments/app_flow.yaml, so these runs test the method and Flagsmith's analysis, not real users."
+- Footer line 2: "10,000 reviewers per round, each sender with its own random seed. Percentages: Flagsmith's chance that a swap beats the lane's own piece on Journey completed."
+
+## Chart 5: the face-off (`swap-faceoff.png`)
+
+Shape of `swap_stacking.faceoff` once it has run (null until then):
+
+```json
+"faceoff": {
+  "reviewers": 30000, "control": "a",
+  "arms": {
+    "a": { "rate": 36.9, "exposures": 10010 },
+    "b": { "rate": 35.0, "exposures": 9990, "win": 1.0, "lift": [-5.1, -8.2, -2.0] },
+    "c": { "rate": 36.0, "exposures": 10000, "win": 20.0, "lift": [-2.4, -5.6, 0.8] }
+  },
+  "winner": "a"
+}
+```
+
+- Title: "Face-off: the three mixed flows, head to head"
+- Subtitle: "Each mixed flow keeps the pieces its lane chose. One Flagsmith experiment, simulated reviewers."
+- Three rows (mix A, mix B, mix C), centres at y 380, 590, 800.
+- Left (x 64): the lane node (radius 22, baseline colour, white letter) and "Mixed flow A" (26 px Inter SemiBold), "from lane A" (17 px `muted`).
+- Composition strip, x 380 to 1000: 11 tiles of 46 x 46 px (gap 10 px), one per piece in `pieces` order, coloured like the lane cells (`held` blended with ring, `swapped` solid with white letter, unknown = dashed `grid` outline). Piece labels above the first strip only, rotated 0, 14 px `muted`, abbreviated to fit 56 px (shrink; use the data label, e.g. "Flow view" may wrap to two lines).
+- Result area, x 1080 to 1700, shared x axis for Journey completed from 30% to 40% (ticks every 2%, 18 px `muted`, 1 px `grid` gridlines, the axis drawn once under the last row with title "Journey completed"):
+  - When `faceoff` is null: in each row a dashed `muted` rounded rectangle across the area with "Runs after the three lanes finish" (19 px Inter Medium, `muted`) centred in it.
+  - When present: per arm a 2 px whisker for its 95% interval (computed from rate and exposures with the same delta method if `lift` is not given, as an absolute rate interval: rate ± 1.96 · sqrt(p (1 - p) / n)), a dot (radius 9, its lane colour, 2 px `bg` ring), and the value "36.9%" right of the whisker (20 px Inter SemiBold, `text`). Non-control arms also get "vs mix A: 1% to win" style text under the value (17 px `muted`).
+- Winner badge at x 1720 to 1856 on the winner's row: a solid `text` pill with "Winner" in `bg`, 18 px Inter SemiBold; absent while `faceoff` is null.
+- Footer line 1: the simulated-reviewers line as in chart 4. Footer line 2: "Mixed flows come from the three swap-stacking lanes; the face-off splits app_flow three ways and maps each ui_ piece to its lane's choice."
+
+## Ladder changes
+
+- The swap stacking row: if it has `planned_reviewers`, draw the planned length as a 1.5 px dashed `muted` outline from x 780 and the done part as the normal solid bar inside it; value label "120,000 of 330,000" (done of planned). Status `running` rows with a bar no longer show the "Running now" pill; put "Running now" as the result text instead when the row has no outcome.
+- The bar scale stays linear to the largest of `reviewers` and `planned_reviewers`. Keep the 4 px minimum, so small stages stay visible.
+- The totals line reads its numbers from `totals` as before (the data now says "so far").
+
+## Build steps (for animating in the video)
+
+Add `--steps DIR` to `build_charts.py`. For each chosen chart and theme it writes a numbered PNG sequence to `DIR/<chart>[-dark]/NN.png` (same 3840 x 2160 size), where each frame shows a little more:
+- ladder: frame n shows the first n rows (the rest of the table is empty, headers and title always visible; the footer appears on the last frame).
+- bump: frame n shows the first n columns (nodes and the lines between them; group headers appear with their first column; callouts appear with their column; the outcome panel on the last frame).
+- intervals: frame 1 axes and noise band only, then one frame per stage in this order: earlier experiments, best of three + per-piece points, confirmation, ablation, stacking; tracks and their labels on the last two frames.
+- lanes: frame n shows rounds 1..n in all three lanes at once (the lanes run in parallel); cells beyond n are `pending`.
+- faceoff: frame 1 rows and strips only, frame 2 with results (only when the face-off has run).
+
+Also add `--svg`: save each chart as an SVG next to its PNG with text kept as paths (`svg.fonttype = "path"`), and give the main parts stable ids with `set_gid` so they can be animated: `row-03` (ladder), `col-07`, `node-b-07`, `line-a-06-07` (bump), `tile-b-04` (lane, round), `strip-c` and `arm-c` (face-off), `title`, `legend`, `footer`. Do not commit the step frames or SVGs; `docs/charts/` keeps only the PNGs.

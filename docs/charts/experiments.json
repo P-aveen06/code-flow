@@ -1,69 +1,551 @@
 {
   "_about": "Data for the experiment charts (scripts/charts/build_charts.py). Every reviewer is simulated. Rates, lifts, intervals and win probabilities are Flagsmith Experimentation's own analysis, copied from docs/experiment-results.md; the script computes an interval only where that file gives none, and marks it as computed. Rates are percentages, lifts are relative lifts in percent, intervals are 95% credible intervals.",
   "flows": {
-    "a": { "letter": "A", "name": "Guided" },
-    "b": { "letter": "B", "name": "Workbench" },
-    "c": { "letter": "C", "name": "Canvas" }
+    "a": {
+      "letter": "A",
+      "name": "Guided"
+    },
+    "b": {
+      "letter": "B",
+      "name": "Workbench"
+    },
+    "c": {
+      "letter": "C",
+      "name": "Canvas"
+    }
   },
   "totals": {
-    "reviewers": 128500,
-    "flag_requests_floor": 330000,
+    "reviewers": 248500,
+    "flag_requests_floor": 690000,
     "cloud_free_requests_per_month": 50000,
-    "as_of": "29 Nov 2026, before swap stacking"
+    "as_of": "so far: 29 Nov 2026, 05:50 UTC, with 12 swap-stacking rounds done"
   },
   "seed_caveat": "The 30,000 confirmation was sent as three batches of 10,000 that reused one random seed, so it holds fewer independent reviewers than its size suggests and its interval is narrower than it should be. Lane A of swap stacking re-tests the flow view with 10,000 independent reviewers.",
-
   "ladder": [
-    { "id": "flow_view", "date": "26 Nov", "family": "feature", "name": "flow_view", "question": "Which diff style do reviewers understand best?", "reviewers": 1300, "outcome": "Overlay + summary: +30.6% understood. Rolled out.", "status": "done" },
-    { "id": "flow_direction", "date": "26 Nov", "family": "feature", "name": "flow_direction", "question": "Long flows: top-down or left to right?", "reviewers": 1300, "outcome": "Top-down: +10.2% understood. Rolled out for long flows.", "status": "done" },
-    { "id": "replays", "date": "26 Nov", "family": "feature", "name": "Replays in Development", "question": "Do both answers hold in a second environment?", "reviewers": 2600, "outcome": "Same two winners.", "status": "done" },
-    { "id": "github_signin", "date": "28 Nov", "family": "feature", "name": "github_signin", "question": "Does Sign in with GitHub get more imports done?", "reviewers": 1300, "outcome": "+19.4% imports, at twice the wait. Rolled out in Development.", "status": "done" },
-    { "id": "best_of_three", "date": "28 Nov", "family": "app_flow", "name": "app_flow: best of three", "question": "Which whole app gets reviewers to the end?", "reviewers": 1000, "outcome": "Workbench out. Guided and Canvas too close, so test each piece.", "status": "done" },
-    { "id": "per_piece", "date": "28 Nov", "family": "app_flow", "name": "Each piece on its own", "question": "11 rounds: whose version of each piece is best?", "reviewers": 11000, "outcome": "Two early results at 98%, so check with a larger sample.", "status": "done" },
-    { "id": "confirm", "date": "28 Nov", "family": "app_flow", "name": "Confirmation", "question": "The flow view again, with a sample sized for a 2-point gap", "reviewers": 30000, "reviewers_note": "*", "outcome": "Guided's flow view is best.", "status": "done" },
-    { "id": "ablation", "date": "28 Nov", "family": "app_flow", "name": "Ablation", "question": "4 rounds: which pieces make the flows differ?", "reviewers": 40000, "outcome": "Tie once 4 pieces are off: the difference lives there.", "status": "done" },
-    { "id": "stacking", "date": "28 Nov", "family": "app_flow", "name": "Stacking", "question": "4 rounds: add those pieces back, best version stays", "reviewers": 40000, "outcome": "Guided's version kept for all 4. Flow A chosen.", "status": "done" },
-    { "id": "swap_stacking", "date": "29 Nov", "family": "app_flow", "name": "Swap stacking", "question": "3 lanes in parallel: can another flow's piece improve a flow?", "reviewers": null, "outcome": null, "status": "running" },
-    { "id": "faceoff", "date": "29 Nov", "family": "app_flow", "name": "Face-off", "question": "The three mixed flows, head to head", "reviewers": null, "outcome": null, "status": "planned" }
+    {
+      "id": "flow_view",
+      "date": "26 Nov",
+      "family": "feature",
+      "name": "flow_view",
+      "question": "Which diff style do reviewers understand best?",
+      "reviewers": 1300,
+      "outcome": "Overlay + summary: +30.6% understood. Rolled out.",
+      "status": "done"
+    },
+    {
+      "id": "flow_direction",
+      "date": "26 Nov",
+      "family": "feature",
+      "name": "flow_direction",
+      "question": "Long flows: top-down or left to right?",
+      "reviewers": 1300,
+      "outcome": "Top-down: +10.2% understood. Rolled out for long flows.",
+      "status": "done"
+    },
+    {
+      "id": "replays",
+      "date": "26 Nov",
+      "family": "feature",
+      "name": "Replays in Development",
+      "question": "Do both answers hold in a second environment?",
+      "reviewers": 2600,
+      "outcome": "Same two winners.",
+      "status": "done"
+    },
+    {
+      "id": "github_signin",
+      "date": "28 Nov",
+      "family": "feature",
+      "name": "github_signin",
+      "question": "Does Sign in with GitHub get more imports done?",
+      "reviewers": 1300,
+      "outcome": "+19.4% imports, at twice the wait. Rolled out in Development.",
+      "status": "done"
+    },
+    {
+      "id": "best_of_three",
+      "date": "28 Nov",
+      "family": "app_flow",
+      "name": "app_flow: best of three",
+      "question": "Which whole app gets reviewers to the end?",
+      "reviewers": 1000,
+      "outcome": "Workbench out. Guided and Canvas too close, so test each piece.",
+      "status": "done"
+    },
+    {
+      "id": "per_piece",
+      "date": "28 Nov",
+      "family": "app_flow",
+      "name": "Each piece on its own",
+      "question": "11 rounds: whose version of each piece is best?",
+      "reviewers": 11000,
+      "outcome": "Two early results at 98%, so check with a larger sample.",
+      "status": "done"
+    },
+    {
+      "id": "confirm",
+      "date": "28 Nov",
+      "family": "app_flow",
+      "name": "Confirmation",
+      "question": "The flow view again, with a sample sized for a 2-point gap",
+      "reviewers": 30000,
+      "reviewers_note": "*",
+      "outcome": "Guided's flow view is best.",
+      "status": "done"
+    },
+    {
+      "id": "ablation",
+      "date": "28 Nov",
+      "family": "app_flow",
+      "name": "Ablation",
+      "question": "4 rounds: which pieces make the flows differ?",
+      "reviewers": 40000,
+      "outcome": "Tie once 4 pieces are off: the difference lives there.",
+      "status": "done"
+    },
+    {
+      "id": "stacking",
+      "date": "28 Nov",
+      "family": "app_flow",
+      "name": "Stacking",
+      "question": "4 rounds: add those pieces back, best version stays",
+      "reviewers": 40000,
+      "outcome": "Guided's version kept for all 4. Flow A chosen.",
+      "status": "done"
+    },
+    {
+      "id": "swap_stacking",
+      "date": "29 Nov",
+      "family": "app_flow",
+      "name": "Swap stacking",
+      "question": "3 lanes in parallel: can another flow's piece improve a flow?",
+      "reviewers": "from_swap",
+      "outcome": null,
+      "status": "running",
+      "planned_reviewers": 330000
+    },
+    {
+      "id": "faceoff",
+      "date": "29 Nov",
+      "family": "app_flow",
+      "name": "Face-off",
+      "question": "The three mixed flows, head to head",
+      "reviewers": null,
+      "outcome": null,
+      "status": "planned",
+      "planned_reviewers": 10000
+    }
   ],
-
   "bump": {
     "metric": "Journey completed",
     "metric_help": "understood the diff, then reached a second branch's flow view",
     "clear_threshold": 95,
     "groups": [
-      { "id": "best_of_three", "label": "Best of three", "sample": "1,000" },
-      { "id": "per_piece", "label": "Each piece on its own", "sample": "1,000 each" },
-      { "id": "confirm", "label": "Confirm", "sample": "30,000*" },
-      { "id": "ablation", "label": "Ablation: pieces off", "sample": "10,000 each" },
-      { "id": "stacking", "label": "Stacking: pieces back", "sample": "10,000 each" }
+      {
+        "id": "best_of_three",
+        "label": "Best of three",
+        "sample": "1,000"
+      },
+      {
+        "id": "per_piece",
+        "label": "Each piece on its own",
+        "sample": "1,000 each"
+      },
+      {
+        "id": "confirm",
+        "label": "Confirm",
+        "sample": "30,000*"
+      },
+      {
+        "id": "ablation",
+        "label": "Ablation: pieces off",
+        "sample": "10,000 each"
+      },
+      {
+        "id": "stacking",
+        "label": "Stacking: pieces back",
+        "sample": "10,000 each"
+      }
     ],
     "columns": [
-      { "group": "best_of_three", "label": "Whole apps", "reviewers": 1000, "rates": { "a": 36.0, "b": 29.3, "c": 38.7 }, "exposures": { "a": 342, "b": 351, "c": 305 }, "win": { "b": 2.0, "c": 75.5 }, "lift": { "b": [-18.4, -36.0, -0.8], "c": [7.6, -14.0, 29.1] } },
-
-      { "group": "per_piece", "label": "Flow view", "piece": "flow view layout", "reviewers": 1000, "rates": { "a": 30.2, "b": 30.4, "c": 38.8 }, "win": { "b": 52.9, "c": 98.1 }, "callout": "early_canvas" },
-      { "group": "per_piece", "label": "Branch switch", "piece": "branch switch", "reviewers": 1000, "rates": { "a": 33.1, "b": 34.9, "c": 33.2 }, "win": { "b": 68.6, "c": 51.9 } },
-      { "group": "per_piece", "label": "Repo details", "piece": "repo details", "reviewers": 1000, "rates": { "a": 32.5, "b": 30.3, "c": 35.6 }, "win": { "b": 26.1, "c": 79.2 } },
-      { "group": "per_piece", "label": "Repos", "piece": "repos", "reviewers": 1000, "rates": { "a": 32.2, "b": 35.4, "c": 33.4 }, "win": { "b": 79.4, "c": 63.3 } },
-      { "group": "per_piece", "label": "Sign-in", "piece": "sign-in", "reviewers": 1000, "rates": { "a": 35.2, "b": 35.6, "c": 32.2 }, "win": { "b": 54.2, "c": 20.1 } },
-      { "group": "per_piece", "label": "Landing", "piece": "landing", "reviewers": 1000, "rates": { "a": 35.1, "b": 32.5, "c": 31.8 }, "win": { "b": 22.7, "c": 16.6 } },
-      { "group": "per_piece", "label": "Colours", "piece": "colours", "reviewers": 1000, "rates": { "a": 29.1, "b": 38.9, "c": 35.0 }, "win": { "b": 98.8, "c": 93.3 } },
-      { "group": "per_piece", "label": "Font family", "piece": "font family", "reviewers": 1000, "rates": { "a": 31.9, "b": 34.0, "c": 36.4 }, "win": { "b": 71.1, "c": 87.1 } },
-      { "group": "per_piece", "label": "Line spacing", "piece": "line spacing", "reviewers": 1000, "rates": { "a": 37.3, "b": 29.8, "c": 34.6 }, "win": { "b": 1.2, "c": 23.1 } },
-      { "group": "per_piece", "label": "Font weight", "piece": "font weight", "reviewers": 1000, "rates": { "a": 35.0, "b": 33.3, "c": 36.4 }, "win": { "b": 32.0, "c": 63.6 } },
-      { "group": "per_piece", "label": "Buttons", "piece": "buttons", "reviewers": 1000, "rates": { "a": 38.0, "b": 33.3, "c": 31.4 }, "win": { "b": 9.5, "c": 2.5 } },
-
-      { "group": "confirm", "label": "Flow view", "piece": "flow view layout", "reviewers": 30000, "reviewers_note": "*", "rates": { "a": 36.0, "b": 31.2, "c": 33.8 }, "exposures": { "a": 10175, "b": 9898, "c": 9927 }, "win": { "b": 0.0, "c": 0.0 }, "lift": { "b": [-13.5, -16.8, -10.1], "c": [-6.2, -9.7, -2.7] }, "callout": "confirm_guided" },
-
-      { "group": "ablation", "label": "Flow view off", "reviewers": 10000, "rates": { "a": 34.0, "b": 30.6, "c": 29.8 }, "win": { "b": 0.1, "c": 0.0 } },
-      { "group": "ablation", "label": "+ Branch switch", "reviewers": 10000, "rates": { "a": 33.0, "b": 30.9, "c": 29.9 }, "win": { "b": 2.6, "c": 0.2 } },
-      { "group": "ablation", "label": "+ Repo details", "reviewers": 10000, "rates": { "a": 32.5, "b": 30.7, "c": 29.2 }, "win": { "b": 4.4, "c": 0.1 } },
-      { "group": "ablation", "label": "+ Repos", "reviewers": 10000, "rates": { "a": 31.2, "b": 30.7, "c": 30.3 }, "win": { "b": 32.3, "c": 20.7 }, "lift": { "b": [-1.6, -8.7, 5.4], "c": [-2.9, -9.9, 4.1] }, "callout": "ablation_tie" },
-
-      { "group": "stacking", "label": "Flow view", "reviewers": 10000, "rates": { "a": 33.3, "b": 30.3, "c": 31.8 }, "win": { "b": 0.2, "c": 8.0 } },
-      { "group": "stacking", "label": "Branch switch", "reviewers": 10000, "rates": { "a": 33.7, "b": 33.6, "c": 34.9 }, "win": { "b": 45.1, "c": 84.2 }, "lift": { "c": [3.5, -3.3, 10.4] } },
-      { "group": "stacking", "label": "Repos", "reviewers": 10000, "rates": { "a": 33.7, "b": 33.2, "c": 34.8 }, "win": { "b": 32.3, "c": 82.2 }, "lift": { "c": [3.2, -3.6, 10.1] } },
-      { "group": "stacking", "label": "Repo details", "reviewers": 10000, "rates": { "a": 34.8, "b": 33.0, "c": 34.9 }, "win": { "b": 5.3, "c": 53.2 }, "lift": { "b": [-5.2, -11.5, 1.1] }, "callout": "stacking_kept" }
+      {
+        "group": "best_of_three",
+        "label": "Whole apps",
+        "reviewers": 1000,
+        "rates": {
+          "a": 36.0,
+          "b": 29.3,
+          "c": 38.7
+        },
+        "exposures": {
+          "a": 342,
+          "b": 351,
+          "c": 305
+        },
+        "win": {
+          "b": 2.0,
+          "c": 75.5
+        },
+        "lift": {
+          "b": [
+            -18.4,
+            -36.0,
+            -0.8
+          ],
+          "c": [
+            7.6,
+            -14.0,
+            29.1
+          ]
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Flow view",
+        "piece": "flow view layout",
+        "reviewers": 1000,
+        "rates": {
+          "a": 30.2,
+          "b": 30.4,
+          "c": 38.8
+        },
+        "win": {
+          "b": 52.9,
+          "c": 98.1
+        },
+        "callout": "early_canvas"
+      },
+      {
+        "group": "per_piece",
+        "label": "Branch switch",
+        "piece": "branch switch",
+        "reviewers": 1000,
+        "rates": {
+          "a": 33.1,
+          "b": 34.9,
+          "c": 33.2
+        },
+        "win": {
+          "b": 68.6,
+          "c": 51.9
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Repo details",
+        "piece": "repo details",
+        "reviewers": 1000,
+        "rates": {
+          "a": 32.5,
+          "b": 30.3,
+          "c": 35.6
+        },
+        "win": {
+          "b": 26.1,
+          "c": 79.2
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Repos",
+        "piece": "repos",
+        "reviewers": 1000,
+        "rates": {
+          "a": 32.2,
+          "b": 35.4,
+          "c": 33.4
+        },
+        "win": {
+          "b": 79.4,
+          "c": 63.3
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Sign-in",
+        "piece": "sign-in",
+        "reviewers": 1000,
+        "rates": {
+          "a": 35.2,
+          "b": 35.6,
+          "c": 32.2
+        },
+        "win": {
+          "b": 54.2,
+          "c": 20.1
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Landing",
+        "piece": "landing",
+        "reviewers": 1000,
+        "rates": {
+          "a": 35.1,
+          "b": 32.5,
+          "c": 31.8
+        },
+        "win": {
+          "b": 22.7,
+          "c": 16.6
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Colours",
+        "piece": "colours",
+        "reviewers": 1000,
+        "rates": {
+          "a": 29.1,
+          "b": 38.9,
+          "c": 35.0
+        },
+        "win": {
+          "b": 98.8,
+          "c": 93.3
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Font family",
+        "piece": "font family",
+        "reviewers": 1000,
+        "rates": {
+          "a": 31.9,
+          "b": 34.0,
+          "c": 36.4
+        },
+        "win": {
+          "b": 71.1,
+          "c": 87.1
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Line spacing",
+        "piece": "line spacing",
+        "reviewers": 1000,
+        "rates": {
+          "a": 37.3,
+          "b": 29.8,
+          "c": 34.6
+        },
+        "win": {
+          "b": 1.2,
+          "c": 23.1
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Font weight",
+        "piece": "font weight",
+        "reviewers": 1000,
+        "rates": {
+          "a": 35.0,
+          "b": 33.3,
+          "c": 36.4
+        },
+        "win": {
+          "b": 32.0,
+          "c": 63.6
+        }
+      },
+      {
+        "group": "per_piece",
+        "label": "Buttons",
+        "piece": "buttons",
+        "reviewers": 1000,
+        "rates": {
+          "a": 38.0,
+          "b": 33.3,
+          "c": 31.4
+        },
+        "win": {
+          "b": 9.5,
+          "c": 2.5
+        }
+      },
+      {
+        "group": "confirm",
+        "label": "Flow view",
+        "piece": "flow view layout",
+        "reviewers": 30000,
+        "reviewers_note": "*",
+        "rates": {
+          "a": 36.0,
+          "b": 31.2,
+          "c": 33.8
+        },
+        "exposures": {
+          "a": 10175,
+          "b": 9898,
+          "c": 9927
+        },
+        "win": {
+          "b": 0.0,
+          "c": 0.0
+        },
+        "lift": {
+          "b": [
+            -13.5,
+            -16.8,
+            -10.1
+          ],
+          "c": [
+            -6.2,
+            -9.7,
+            -2.7
+          ]
+        },
+        "callout": "confirm_guided"
+      },
+      {
+        "group": "ablation",
+        "label": "Flow view off",
+        "reviewers": 10000,
+        "rates": {
+          "a": 34.0,
+          "b": 30.6,
+          "c": 29.8
+        },
+        "win": {
+          "b": 0.1,
+          "c": 0.0
+        }
+      },
+      {
+        "group": "ablation",
+        "label": "+ Branch switch",
+        "reviewers": 10000,
+        "rates": {
+          "a": 33.0,
+          "b": 30.9,
+          "c": 29.9
+        },
+        "win": {
+          "b": 2.6,
+          "c": 0.2
+        }
+      },
+      {
+        "group": "ablation",
+        "label": "+ Repo details",
+        "reviewers": 10000,
+        "rates": {
+          "a": 32.5,
+          "b": 30.7,
+          "c": 29.2
+        },
+        "win": {
+          "b": 4.4,
+          "c": 0.1
+        }
+      },
+      {
+        "group": "ablation",
+        "label": "+ Repos",
+        "reviewers": 10000,
+        "rates": {
+          "a": 31.2,
+          "b": 30.7,
+          "c": 30.3
+        },
+        "win": {
+          "b": 32.3,
+          "c": 20.7
+        },
+        "lift": {
+          "b": [
+            -1.6,
+            -8.7,
+            5.4
+          ],
+          "c": [
+            -2.9,
+            -9.9,
+            4.1
+          ]
+        },
+        "callout": "ablation_tie"
+      },
+      {
+        "group": "stacking",
+        "label": "Flow view",
+        "reviewers": 10000,
+        "rates": {
+          "a": 33.3,
+          "b": 30.3,
+          "c": 31.8
+        },
+        "win": {
+          "b": 0.2,
+          "c": 8.0
+        }
+      },
+      {
+        "group": "stacking",
+        "label": "Branch switch",
+        "reviewers": 10000,
+        "rates": {
+          "a": 33.7,
+          "b": 33.6,
+          "c": 34.9
+        },
+        "win": {
+          "b": 45.1,
+          "c": 84.2
+        },
+        "lift": {
+          "c": [
+            3.5,
+            -3.3,
+            10.4
+          ]
+        }
+      },
+      {
+        "group": "stacking",
+        "label": "Repos",
+        "reviewers": 10000,
+        "rates": {
+          "a": 33.7,
+          "b": 33.2,
+          "c": 34.8
+        },
+        "win": {
+          "b": 32.3,
+          "c": 82.2
+        },
+        "lift": {
+          "c": [
+            3.2,
+            -3.6,
+            10.1
+          ]
+        }
+      },
+      {
+        "group": "stacking",
+        "label": "Repo details",
+        "reviewers": 10000,
+        "rates": {
+          "a": 34.8,
+          "b": 33.0,
+          "c": 34.9
+        },
+        "win": {
+          "b": 5.3,
+          "c": 53.2
+        },
+        "lift": {
+          "b": [
+            -5.2,
+            -11.5,
+            1.1
+          ]
+        },
+        "callout": "stacking_kept"
+      }
     ],
     "callouts": {
       "early_canvas": "Early result: Canvas ahead at 98% with 1,000 reviewers",
@@ -74,29 +556,543 @@
     "outcome": {
       "flow": "a",
       "title": "Flow A (Guided)",
-      "lines": ["chosen for Production", "pinned in Development"]
+      "lines": [
+        "chosen for Production",
+        "pinned in Development"
+      ]
     }
   },
-
   "intervals": {
     "metric_note": "Lift of each challenger over its control on the experiment's main metric (Diff understood, Layout understood, Import completed, or Journey completed).",
     "noise_band_base_rate": 35.0,
     "points": [
-      { "id": "fv300", "family": "earlier", "label": "flow_view, 300", "n_control": 94, "n_variant": 95, "rate_control": 48.9, "rate_variant": 67.4, "lift": [37.7, 3.1, 72.2], "track": "flow_view" },
-      { "id": "fv1300", "family": "earlier", "label": "flow_view, 1,300", "n_control": 432, "n_variant": 421, "rate_control": 50.9, "rate_variant": 66.5, "lift": [30.6, 15.6, 45.6], "track": "flow_view" },
-      { "id": "fd1300", "family": "earlier", "label": "flow_direction", "n_control": 648, "n_variant": 652, "rate_control": 60.8, "rate_variant": 67.0, "lift": [10.2, 1.2, 19.3] },
-      { "id": "gs1300", "family": "earlier", "label": "github_signin", "n_control": 635, "n_variant": 665, "rate_control": 52.1, "rate_variant": 62.3, "lift": [19.4, 8.1, 30.8] }
+      {
+        "id": "fv300",
+        "family": "earlier",
+        "label": "flow_view, 300",
+        "n_control": 94,
+        "n_variant": 95,
+        "rate_control": 48.9,
+        "rate_variant": 67.4,
+        "lift": [
+          37.7,
+          3.1,
+          72.2
+        ],
+        "track": "flow_view"
+      },
+      {
+        "id": "fv1300",
+        "family": "earlier",
+        "label": "flow_view, 1,300",
+        "n_control": 432,
+        "n_variant": 421,
+        "rate_control": 50.9,
+        "rate_variant": 66.5,
+        "lift": [
+          30.6,
+          15.6,
+          45.6
+        ],
+        "track": "flow_view"
+      },
+      {
+        "id": "fd1300",
+        "family": "earlier",
+        "label": "flow_direction",
+        "n_control": 648,
+        "n_variant": 652,
+        "rate_control": 60.8,
+        "rate_variant": 67.0,
+        "lift": [
+          10.2,
+          1.2,
+          19.3
+        ]
+      },
+      {
+        "id": "gs1300",
+        "family": "earlier",
+        "label": "github_signin",
+        "n_control": 635,
+        "n_variant": 665,
+        "rate_control": 52.1,
+        "rate_variant": 62.3,
+        "lift": [
+          19.4,
+          8.1,
+          30.8
+        ]
+      }
     ],
     "from_bump": true,
     "tracks": {
-      "flow_view": { "label": "flow_view: same winner, interval halved", "points": ["fv300", "fv1300"] },
-      "flow_view_piece_c": { "label": "Canvas's flow view: early result at 1,000, refined with a larger sample", "points": ["per_piece:Flow view:c", "confirm:Flow view:c"] }
+      "flow_view": {
+        "label": "flow_view: same winner, interval halved",
+        "points": [
+          "fv300",
+          "fv1300"
+        ]
+      },
+      "flow_view_piece_c": {
+        "label": "Canvas's flow view: early result at 1,000, refined with a larger sample",
+        "points": [
+          "per_piece:Flow view:c",
+          "confirm:Flow view:c"
+        ]
+      }
     }
   },
-
   "swap_stacking": {
     "status": "running",
-    "lanes": [],
-    "faceoff": null
+    "as_of": "29 Nov 2026, 05:50 UTC",
+    "reviewers_per_round": 10000,
+    "threshold": 95,
+    "pieces": [
+      {
+        "id": "flow_view_layout",
+        "label": "Flow view"
+      },
+      {
+        "id": "branch_switch",
+        "label": "Branch switch"
+      },
+      {
+        "id": "repos_layout",
+        "label": "Repos"
+      },
+      {
+        "id": "repo_details_layout",
+        "label": "Repo details"
+      },
+      {
+        "id": "landing_layout",
+        "label": "Landing"
+      },
+      {
+        "id": "signin_layout",
+        "label": "Sign-in"
+      },
+      {
+        "id": "colours",
+        "label": "Colours"
+      },
+      {
+        "id": "buttons",
+        "label": "Buttons"
+      },
+      {
+        "id": "font_family",
+        "label": "Font family"
+      },
+      {
+        "id": "font_weight",
+        "label": "Font weight"
+      },
+      {
+        "id": "line_spacing",
+        "label": "Line spacing"
+      }
+    ],
+    "lanes": [
+      {
+        "id": "a",
+        "baseline": "a",
+        "environment": "Development",
+        "running": "font_family",
+        "rounds": [
+          {
+            "piece": "flow_view_layout",
+            "round": "swap A1 rerun",
+            "rates": {
+              "a": 36.8,
+              "b": 31.0,
+              "c": 35.5
+            },
+            "exposures": {
+              "a": 3448,
+              "b": 3268,
+              "c": 3284
+            },
+            "win": {
+              "b": 0.0,
+              "c": 13.0
+            },
+            "lift": {
+              "b": [
+                -15.9,
+                -21.6,
+                -10.3
+              ],
+              "c": [
+                -3.5,
+                -9.6,
+                2.6
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "branch_switch",
+            "round": "swap A2",
+            "rates": {
+              "a": 35.7,
+              "b": 36.4,
+              "c": 36.5
+            },
+            "exposures": {
+              "a": 3304,
+              "b": 3355,
+              "c": 3341
+            },
+            "win": {
+              "b": 72.5,
+              "c": 75.7
+            },
+            "lift": {
+              "b": [
+                2.0,
+                -4.5,
+                8.5
+              ],
+              "c": [
+                2.3,
+                -4.2,
+                8.9
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "repos_layout",
+            "round": "swap A3",
+            "rates": {
+              "a": 35.8,
+              "b": 35.3,
+              "c": 36.3
+            },
+            "exposures": {
+              "a": 3448,
+              "b": 3298,
+              "c": 3254
+            },
+            "win": {
+              "b": 34.4,
+              "c": 65.6
+            },
+            "lift": {
+              "b": [
+                -1.3,
+                -7.6,
+                5.0
+              ],
+              "c": [
+                1.3,
+                -5.1,
+                7.8
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "repo_details_layout",
+            "round": "swap A4",
+            "rates": {
+              "a": 36.4,
+              "b": 34.2,
+              "c": 37.3
+            },
+            "exposures": {
+              "a": 3390,
+              "b": 3309,
+              "c": 3301
+            },
+            "win": {
+              "b": 2.3,
+              "c": 77.2
+            },
+            "lift": {
+              "b": [
+                -6.2,
+                -12.3,
+                -0.1
+              ],
+              "c": [
+                2.4,
+                -4.0,
+                8.9
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "landing_layout",
+            "round": "swap A5",
+            "rates": {
+              "a": 36.2,
+              "b": 34.5,
+              "c": 33.6
+            },
+            "exposures": {
+              "a": 3462,
+              "b": 3352,
+              "c": 3186
+            },
+            "win": {
+              "b": 6.3,
+              "c": 1.1
+            },
+            "lift": {
+              "b": [
+                -4.8,
+                -10.9,
+                1.3
+              ],
+              "c": [
+                -7.1,
+                -13.2,
+                -1.0
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "signin_layout",
+            "round": "swap A6",
+            "rates": {
+              "a": 36.0,
+              "b": 38.9,
+              "c": 36.8
+            },
+            "exposures": {
+              "a": 3336,
+              "b": 3296,
+              "c": 3368
+            },
+            "win": {
+              "b": 99.0,
+              "c": 73.8
+            },
+            "lift": {
+              "b": [
+                8.0,
+                1.3,
+                14.8
+              ],
+              "c": [
+                2.1,
+                -4.4,
+                8.6
+              ]
+            },
+            "kept": "b"
+          },
+          {
+            "piece": "colours",
+            "round": "swap A7",
+            "rates": {
+              "a": 36.5,
+              "b": 36.4,
+              "c": 37.7
+            },
+            "exposures": {
+              "a": 3297,
+              "b": 3278,
+              "c": 3425
+            },
+            "win": {
+              "b": 47.9,
+              "c": 84.9
+            },
+            "lift": {
+              "b": [
+                -0.2,
+                -6.5,
+                6.2
+              ],
+              "c": [
+                3.4,
+                -3.1,
+                9.8
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "buttons",
+            "round": "swap A8",
+            "rates": {
+              "a": 36.2,
+              "b": 37.7,
+              "c": 36.8
+            },
+            "exposures": {
+              "a": 3495,
+              "b": 3308,
+              "c": 3197
+            },
+            "win": {
+              "b": 88.7,
+              "c": 70.0
+            },
+            "lift": {
+              "b": [
+                4.0,
+                -2.5,
+                10.4
+              ],
+              "c": [
+                1.7,
+                -4.7,
+                8.2
+              ]
+            },
+            "kept": "a"
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "baseline": "b",
+        "environment": "Lane B",
+        "running": "repos_layout",
+        "rounds": [
+          {
+            "piece": "flow_view_layout",
+            "round": "swap B1",
+            "rates": {
+              "b": 28.8,
+              "a": 35.1,
+              "c": 31.1
+            },
+            "exposures": {
+              "a": 3279,
+              "b": 3424,
+              "c": 3297
+            },
+            "win": {
+              "a": 100.0,
+              "c": 97.6
+            },
+            "lift": {
+              "a": [
+                21.9,
+                13.3,
+                30.5
+              ],
+              "c": [
+                8.0,
+                0.1,
+                15.9
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "branch_switch",
+            "round": "swap B2",
+            "rates": {
+              "b": 33.1,
+              "a": 34.5,
+              "c": 34.7
+            },
+            "exposures": {
+              "a": 3288,
+              "b": 3382,
+              "c": 3330
+            },
+            "win": {
+              "a": 89.2,
+              "c": 90.8
+            },
+            "lift": {
+              "a": [
+                4.4,
+                -2.6,
+                11.4
+              ],
+              "c": [
+                4.7,
+                -2.3,
+                11.7
+              ]
+            },
+            "kept": "b"
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "baseline": "c",
+        "environment": "Lane C",
+        "running": "repos_layout",
+        "rounds": [
+          {
+            "piece": "flow_view_layout",
+            "round": "swap C1",
+            "rates": {
+              "c": 32.5,
+              "a": 35.1,
+              "b": 30.8
+            },
+            "exposures": {
+              "a": 3335,
+              "b": 3224,
+              "c": 3441
+            },
+            "win": {
+              "a": 98.6,
+              "b": 6.7
+            },
+            "lift": {
+              "a": [
+                8.1,
+                0.9,
+                15.3
+              ],
+              "b": [
+                -5.1,
+                -11.8,
+                1.6
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "branch_switch",
+            "round": "swap C2",
+            "rates": {
+              "c": 34.7,
+              "a": 32.7,
+              "b": 33.7
+            },
+            "exposures": {
+              "a": 3384,
+              "b": 3328,
+              "c": 3288
+            },
+            "win": {
+              "a": 3.6,
+              "b": 18.1
+            },
+            "lift": {
+              "a": [
+                -5.8,
+                -12.2,
+                0.5
+              ],
+              "b": [
+                -3.0,
+                -9.5,
+                3.5
+              ]
+            },
+            "kept": "c"
+          }
+        ]
+      }
+    ],
+    "faceoff": null,
+    "faceoff_planned_reviewers": 10000
   }
 }
