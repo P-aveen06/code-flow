@@ -645,7 +645,7 @@
   },
   "swap_stacking": {
     "status": "running",
-    "as_of": "29 Nov 2026, 05:50 UTC",
+    "as_of": "29 Nov 2026, 07:42 UTC: all three lanes done, face-off running",
     "reviewers_per_round": 10000,
     "threshold": 95,
     "pieces": [
@@ -699,7 +699,7 @@
         "id": "a",
         "baseline": "a",
         "environment": "Development",
-        "running": "font_family",
+        "running": null,
         "rounds": [
           {
             "piece": "flow_view_layout",
@@ -948,14 +948,107 @@
               ]
             },
             "kept": "a"
+          },
+          {
+            "piece": "font_family",
+            "round": "swap A9",
+            "rates": {
+              "a": 36.4,
+              "b": 36.7,
+              "c": 37.8
+            },
+            "exposures": {
+              "a": 3393,
+              "b": 3337,
+              "c": 3270
+            },
+            "win": {
+              "b": 59.4,
+              "c": 86.7
+            },
+            "lift": {
+              "b": [
+                0.8,
+                -5.6,
+                7.1
+              ],
+              "c": [
+                3.7,
+                -2.8,
+                10.2
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "font_weight",
+            "round": "swap A10",
+            "rates": {
+              "a": 35.7,
+              "b": 36.3,
+              "c": 36.2
+            },
+            "exposures": {
+              "a": 3419,
+              "b": 3329,
+              "c": 3252
+            },
+            "win": {
+              "b": 69.6,
+              "c": 65.8
+            },
+            "lift": {
+              "b": [
+                1.7,
+                -4.8,
+                8.2
+              ],
+              "c": [
+                1.3,
+                -5.1,
+                7.8
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "line_spacing",
+            "round": "swap A11",
+            "rates": {
+              "a": 36.9,
+              "b": 38.2,
+              "c": 36.6
+            },
+            "exposures": {
+              "a": 3494,
+              "b": 3227,
+              "c": 3279
+            },
+            "win": {
+              "b": 86.3,
+              "c": 41.0
+            },
+            "lift": {
+              "b": [
+                3.6,
+                -2.8,
+                10.0
+              ],
+              "c": [
+                -0.7,
+                -6.9,
+                5.5
+              ]
+            },
+            "kept": "a"
           }
         ]
       },
       {
         "id": "b",
         "baseline": "b",
-        "environment": "Lane B",
-        "running": "repos_layout",
+        "environment": "Lane B, then Lane B2",
+        "running": null,
         "rounds": [
           {
             "piece": "flow_view_layout",
@@ -1018,14 +1111,305 @@
               ]
             },
             "kept": "b"
+          },
+          {
+            "piece": "repos_layout",
+            "round": "swap B3",
+            "rates": {
+              "b": 34.2,
+              "a": 35.0,
+              "c": 32.8
+            },
+            "exposures": {
+              "a": 3313,
+              "b": 3415,
+              "c": 3272
+            },
+            "win": {
+              "a": 74.7,
+              "c": 10.6
+            },
+            "lift": {
+              "a": [
+                2.3,
+                -4.4,
+                9.0
+              ],
+              "c": [
+                -4.1,
+                -10.6,
+                2.4
+              ]
+            },
+            "kept": "b"
+          },
+          {
+            "piece": "repo_details_layout",
+            "round": "swap B4",
+            "rates": {
+              "b": 34.3,
+              "a": 35.8,
+              "c": 35.2
+            },
+            "exposures": {
+              "a": 3217,
+              "b": 3452,
+              "c": 3331
+            },
+            "win": {
+              "a": 89.7,
+              "c": 77.5
+            },
+            "lift": {
+              "a": [
+                4.4,
+                -2.4,
+                11.2
+              ],
+              "c": [
+                2.6,
+                -4.1,
+                9.3
+              ]
+            },
+            "kept": "b"
+          },
+          {
+            "piece": "landing_layout",
+            "round": "swap B5",
+            "rates": {
+              "b": 34.4,
+              "a": 34.2,
+              "c": 31.4
+            },
+            "exposures": {
+              "a": 3320,
+              "b": 3387,
+              "c": 3293
+            },
+            "win": {
+              "a": 40.8,
+              "c": 0.3
+            },
+            "lift": {
+              "a": [
+                -0.8,
+                -7.4,
+                5.8
+              ],
+              "c": [
+                -8.8,
+                -15.0,
+                -2.5
+              ]
+            },
+            "kept": "b"
+          },
+          {
+            "piece": "signin_layout",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 33.7,
+              "a": 34.1,
+              "c": 35.6
+            },
+            "exposures": {
+              "a": 3320,
+              "b": 3437,
+              "c": 3243
+            },
+            "win": {
+              "a": 62.7,
+              "c": 94.0
+            },
+            "lift": {
+              "a": [
+                1.1,
+                -5.6,
+                7.8
+              ],
+              "c": [
+                5.5,
+                -1.4,
+                12.5
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
+          },
+          {
+            "piece": "colours",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 34.8,
+              "a": 35.0,
+              "c": 33.4
+            },
+            "exposures": {
+              "a": 3313,
+              "b": 3434,
+              "c": 3253
+            },
+            "win": {
+              "a": 54.3,
+              "c": 11.2
+            },
+            "lift": {
+              "a": [
+                0.4,
+                -6.2,
+                6.9
+              ],
+              "c": [
+                -4.0,
+                -10.4,
+                2.4
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
+          },
+          {
+            "piece": "buttons",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 34.8,
+              "a": 34.7,
+              "c": 33.8
+            },
+            "exposures": {
+              "a": 3265,
+              "b": 3405,
+              "c": 3330
+            },
+            "win": {
+              "a": 48.6,
+              "c": 18.6
+            },
+            "lift": {
+              "a": [
+                -0.1,
+                -6.7,
+                6.5
+              ],
+              "c": [
+                -2.9,
+                -9.4,
+                3.5
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
+          },
+          {
+            "piece": "font_family",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 35.0,
+              "a": 34.5,
+              "c": 33.7
+            },
+            "exposures": {
+              "a": 3310,
+              "b": 3424,
+              "c": 3266
+            },
+            "win": {
+              "a": 33.7,
+              "c": 12.0
+            },
+            "lift": {
+              "a": [
+                -1.4,
+                -7.8,
+                5.1
+              ],
+              "c": [
+                -3.8,
+                -10.2,
+                2.6
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
+          },
+          {
+            "piece": "font_weight",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 35.9,
+              "a": 33.9,
+              "c": 33.4
+            },
+            "exposures": {
+              "a": 3264,
+              "b": 3400,
+              "c": 3336
+            },
+            "win": {
+              "a": 4.2,
+              "c": 1.1
+            },
+            "lift": {
+              "a": [
+                -5.5,
+                -11.7,
+                0.7
+              ],
+              "c": [
+                -7.1,
+                -13.2,
+                -1.0
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
+          },
+          {
+            "piece": "line_spacing",
+            "round": "swap B2 6-11",
+            "rates": {
+              "b": 34.7,
+              "a": 34.4,
+              "c": 34.1
+            },
+            "exposures": {
+              "a": 3358,
+              "b": 3350,
+              "c": 3292
+            },
+            "win": {
+              "a": 39.1,
+              "c": 31.0
+            },
+            "lift": {
+              "a": [
+                -0.9,
+                -7.5,
+                5.6
+              ],
+              "c": [
+                -1.7,
+                -8.2,
+                4.9
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane B2",
+            "combined": true
           }
         ]
       },
       {
         "id": "c",
         "baseline": "c",
-        "environment": "Lane C",
-        "running": "repos_layout",
+        "environment": "Lane C, then Lane C2",
+        "running": null,
         "rounds": [
           {
             "piece": "flow_view_layout",
@@ -1088,12 +1472,304 @@
               ]
             },
             "kept": "c"
+          },
+          {
+            "piece": "repos_layout",
+            "round": "swap C3",
+            "rates": {
+              "c": 34.2,
+              "a": 34.6,
+              "b": 35.7
+            },
+            "exposures": {
+              "a": 3206,
+              "b": 3278,
+              "c": 3516
+            },
+            "win": {
+              "a": 62.6,
+              "b": 89.9
+            },
+            "lift": {
+              "a": [
+                1.1,
+                -5.6,
+                7.8
+              ],
+              "b": [
+                4.4,
+                -2.4,
+                11.2
+              ]
+            },
+            "kept": "c"
+          },
+          {
+            "piece": "repo_details_layout",
+            "round": "swap C4",
+            "rates": {
+              "c": 34.9,
+              "a": 34.8,
+              "b": 33.4
+            },
+            "exposures": {
+              "a": 3239,
+              "b": 3436,
+              "c": 3325
+            },
+            "win": {
+              "a": 46.8,
+              "b": 10.5
+            },
+            "lift": {
+              "a": [
+                -0.3,
+                -6.9,
+                6.3
+              ],
+              "b": [
+                -4.1,
+                -10.4,
+                2.3
+              ]
+            },
+            "kept": "c"
+          },
+          {
+            "piece": "landing_layout",
+            "round": "swap C5",
+            "rates": {
+              "c": 33.2,
+              "a": 36.8,
+              "b": 35.9
+            },
+            "exposures": {
+              "a": 3408,
+              "b": 3274,
+              "c": 3318
+            },
+            "win": {
+              "a": 99.8,
+              "b": 98.8
+            },
+            "lift": {
+              "a": [
+                10.8,
+                3.6,
+                18.0
+              ],
+              "b": [
+                8.2,
+                1.0,
+                15.4
+              ]
+            },
+            "kept": "a"
+          },
+          {
+            "piece": "signin_layout",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 36.1,
+              "a": 36.4,
+              "b": 38.4
+            },
+            "exposures": {
+              "a": 3300,
+              "b": 3324,
+              "c": 3376
+            },
+            "win": {
+              "a": 58.6,
+              "b": 96.6
+            },
+            "lift": {
+              "a": [
+                0.7,
+                -5.7,
+                7.1
+              ],
+              "b": [
+                6.1,
+                -0.5,
+                12.7
+              ]
+            },
+            "kept": "b",
+            "environment": "Lane C2",
+            "combined": true
+          },
+          {
+            "piece": "colours",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 37.5,
+              "a": 36.5,
+              "b": 36.9
+            },
+            "exposures": {
+              "a": 3330,
+              "b": 3264,
+              "c": 3406
+            },
+            "win": {
+              "a": 20.0,
+              "b": 32.1
+            },
+            "lift": {
+              "a": [
+                -2.6,
+                -8.7,
+                3.5
+              ],
+              "b": [
+                -1.5,
+                -7.6,
+                4.7
+              ]
+            },
+            "kept": "c",
+            "environment": "Lane C2",
+            "combined": true
+          },
+          {
+            "piece": "buttons",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 36.8,
+              "a": 37.5,
+              "b": 36.7
+            },
+            "exposures": {
+              "a": 3199,
+              "b": 3294,
+              "c": 3507
+            },
+            "win": {
+              "a": 72.8,
+              "b": 47.2
+            },
+            "lift": {
+              "a": [
+                2.0,
+                -4.4,
+                8.3
+              ],
+              "b": [
+                -0.2,
+                -6.5,
+                6.0
+              ]
+            },
+            "kept": "c",
+            "environment": "Lane C2",
+            "combined": true
+          },
+          {
+            "piece": "font_family",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 36.4,
+              "a": 37.4,
+              "b": 37.1
+            },
+            "exposures": {
+              "a": 3264,
+              "b": 3396,
+              "c": 3340
+            },
+            "win": {
+              "a": 79.0,
+              "b": 72.1
+            },
+            "lift": {
+              "a": [
+                2.7,
+                -3.8,
+                9.1
+              ],
+              "b": [
+                1.9,
+                -4.5,
+                8.3
+              ]
+            },
+            "kept": "c",
+            "environment": "Lane C2",
+            "combined": true
+          },
+          {
+            "piece": "font_weight",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 37.0,
+              "a": 36.0,
+              "b": 38.0
+            },
+            "exposures": {
+              "a": 3309,
+              "b": 3258,
+              "c": 3433
+            },
+            "win": {
+              "a": 19.3,
+              "b": 79.8
+            },
+            "lift": {
+              "a": [
+                -2.7,
+                -8.8,
+                3.4
+              ],
+              "b": [
+                2.7,
+                -3.6,
+                9.1
+              ]
+            },
+            "kept": "c",
+            "environment": "Lane C2",
+            "combined": true
+          },
+          {
+            "piece": "line_spacing",
+            "round": "swap C2 6-11",
+            "rates": {
+              "c": 36.7,
+              "a": 38.0,
+              "b": 36.2
+            },
+            "exposures": {
+              "a": 3312,
+              "b": 3362,
+              "c": 3326
+            },
+            "win": {
+              "a": 87.5,
+              "b": 35.0
+            },
+            "lift": {
+              "a": [
+                3.8,
+                -2.7,
+                10.3
+              ],
+              "b": [
+                -1.2,
+                -7.5,
+                5.0
+              ]
+            },
+            "kept": "c",
+            "environment": "Lane C2",
+            "combined": true
           }
         ]
       }
     ],
     "faceoff": null,
-    "faceoff_planned_reviewers": 10000
+    "faceoff_planned_reviewers": 10000,
+    "note": "Lanes B and C ran rounds 1-5 in Lane B / Lane C; rounds 6-11 ran as one combined round per lane (six pieces split at once, each its own Flagsmith experiment) in clean copies Lane B2 / Lane C2. In B/C rounds 1-5 the sign-in screen was a random a/b/c mix for every reviewer (a copied experiment rule): unbiased, a bit noisier."
   },
   "method": {
     "journey_order": [
