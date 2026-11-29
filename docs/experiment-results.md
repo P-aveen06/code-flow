@@ -1,3 +1,25 @@
+# Scale: why Flagsmith is self-hosted
+
+Every experiment ran on our own Flagsmith 2.295.2 in Docker (project `code-flow`), because the simulated traffic is far past what Flagsmith Cloud's Free plan covers.
+
+| Experiment | Environment | Simulated reviewers |
+|---|---|---:|
+| `flow_view` | Production | 1,300 |
+| `flow_direction` (long flows) | Production | 1,300 |
+| `flow_view` replay | Development | 1,300 |
+| `flow_direction` replay | Development | 1,300 |
+| `github_signin` | Development | 1,300 |
+| `app_flow` round 1 | Development | 1,000 |
+| `app_flow` 11 per-piece rounds | Development | 11,000 |
+| `app_flow` confirmation | Development | 30,000 |
+| `app_flow` ablation, 4 rounds | Development | 40,000 |
+| `app_flow` stacking, 4 rounds | Development | 40,000 |
+| **Total** | | **128,500** |
+
+- **About 128,500 simulated reviewers (about 1.3 lakh)**, counted from the run sizes recorded in this file.
+- **Over 330,000 flag requests.** The simulator evaluates flags remotely, so every flag fetch is one call to Flagsmith's identities endpoint: one per reviewer in the earlier experiments, two in every `app_flow` round (`getExperimentFlag("app_flow")`, then the identity's other flags), and three when a `ui_*` piece is split as its own experiment. On top of that, each reviewer tracks about 15 events, sent in batches.
+- **Flagsmith Cloud's Free plan** covers up to 50,000 requests a month and up to 100,000 users in experiments ([pricing](https://www.flagsmith.com/pricing), checked 29 Nov 2026). Our runs needed more than six times the requests, and the `app_flow` rounds alone used 122,000 fresh identities. Self-hosting also let us turn on Experimentation with `EXPERIMENTATION_ENABLED`.
+
 # flow_view experiment: results (simulated reviewers)
 
 Run on 26 Nov 2026 in Paveen's self-hosted Flagsmith 2.295.2 (project `code-flow`, environment Production, Experimentation with the "Flagsmith database" warehouse). Numbers below are Flagsmith's own analysis, read from the experiment results endpoint (`python3 scripts/flagsmith_experiment.py status`).

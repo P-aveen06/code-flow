@@ -28,6 +28,12 @@ Built for the WeMakeDevs × Flagsmith Toggle Wars hackathon, Track 01
 - **Flags run the app.** `variant_preview` lets the team preview any variant,
   `branch_commit_count` sets how many commits a branch import analyzes, and
   each `ui_*` switch can be turned off to fall back to the earlier UI.
+- **Self-hosted, at simulation scale.** The experiments sent about 128,500
+  simulated reviewers through Flagsmith and made over 330,000 flag requests,
+  more than six times the 50,000 requests a month of Flagsmith Cloud's Free
+  plan. So we run Flagsmith 2.295.2 ourselves in Docker, with Experimentation
+  turned on. The count per run is in
+  [docs/experiment-results.md](docs/experiment-results.md#scale-why-flagsmith-is-self-hosted).
 - **Without Flagsmith,** code-flow falls back to the earlier UI with fixed
   defaults, no experiment runs, and the diagrams lose their live paths.
 
