@@ -1094,5 +1094,102 @@
     ],
     "faceoff": null,
     "faceoff_planned_reviewers": 10000
+  },
+  "method": {
+    "journey_order": [
+      "landing_layout",
+      "signin_layout",
+      "repos_layout",
+      "repo_details_layout",
+      "flow_view_layout",
+      "branch_switch",
+      "colours",
+      "font_family",
+      "font_weight",
+      "line_spacing",
+      "buttons"
+    ],
+    "key_pieces": [
+      "flow_view_layout",
+      "branch_switch",
+      "repo_details_layout",
+      "repos_layout"
+    ],
+    "feature_experiments": [
+      {
+        "flag": "flow_view",
+        "label": "Diff style",
+        "piece": "flow_view_layout",
+        "variants": [
+          "Side by side",
+          "Overlay",
+          "Overlay + summary"
+        ],
+        "winner": 2
+      },
+      {
+        "flag": "flow_direction",
+        "label": "Long flows",
+        "piece": "flow_view_layout",
+        "variants": [
+          "Left to right",
+          "Top-down"
+        ],
+        "winner": 1
+      },
+      {
+        "flag": "github_signin",
+        "label": "Import",
+        "piece": "signin_layout",
+        "variants": [
+          "Paste a URL",
+          "Sign in with GitHub"
+        ],
+        "winner": 1
+      }
+    ],
+    "panels": [
+      {
+        "id": "inside",
+        "title": "Inside a piece",
+        "caption": "Feature flags test one idea inside one piece",
+        "scale": "1,300 reviewers each",
+        "result": "Each winner rolled out into every flow."
+      },
+      {
+        "id": "whole",
+        "title": "Whole flows",
+        "caption": "app_flow serves one whole app per reviewer",
+        "scale": "1,000 reviewers",
+        "result": "Workbench out. Guided and Canvas too close to call."
+      },
+      {
+        "id": "pieces",
+        "title": "Piece by piece",
+        "caption": "11 ui_* flags turn pieces off, then back on",
+        "scale": "10,000 per round, 8 rounds",
+        "ablation": "Switch pieces off until the flows tie: 4 pieces carry the gap.",
+        "stacking": "Add them back one at a time: Guided's won each. Flow A."
+      },
+      {
+        "id": "lanes",
+        "title": "Three lanes in parallel",
+        "caption": "Same 11 rounds at the same time, in 3 Flagsmith environments. A swap stays only at 95% or more.",
+        "scale": "10,000 per round"
+      },
+      {
+        "id": "faceoff",
+        "title": "Face-off",
+        "caption": "The three mixed flows meet",
+        "scale": "10,000 reviewers",
+        "placeholder": "Runs after the lanes finish",
+        "best": "Best mixed flow"
+      }
+    ],
+    "arrows": [
+      "too close: test pieces",
+      "Flow A. Can a mix beat it?",
+      "best of each lane"
+    ]
   }
 }

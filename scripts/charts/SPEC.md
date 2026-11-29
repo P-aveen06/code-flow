@@ -329,3 +329,95 @@ meet in a face-off.
   <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
 </picture>
 ```
+
+---
+
+# Part 3: method map (`method-map.png`)
+
+Paveen's brief: explain the concept, not the numbers. Experiments run at
+different levels and are combined; then a parallel trail of experiments; then
+a final check; and the best mix of flow comes out. This chart is a concept
+diagram that will be animated in the demo video, panel by panel.
+
+The metaphor: **each flow is a cylinder of 11 segments**, one segment per
+piece, in journey order (`method.journey_order`), coloured by whose version of
+the piece it uses (`flow_a`, `flow_b`, `flow_c`). Every piece is its own `ui_*`
+flag in Flagsmith, so segments can be switched off or swapped.
+
+Data: `method` in experiments.json (panel titles, captions, scale lines,
+results, arrow labels, feature experiments, key pieces), `swap_stacking` for
+the lanes, and `bump` round 1 for the whole-flow rates. Piece labels come from
+`swap_stacking.pieces`. Never hard-code text that is in the data.
+
+## The cylinder primitive (`draw_cylinder`)
+
+`draw_cylinder(c, x, y, length, height, segments, gid)`, where (x, y) is the
+centre of the left end and each segment is
+`{"piece": id, "fill": colour or None, "state": "solid" | "faded" | "off" | "pending" | "running", "ring": bool}`.
+
+- Body: `length` split into 11 equal segments, `height` tall. 2 px `bg` gap between segments.
+- `solid`: the colour. `faded`: the colour blended 30% over `bg`. `off`: `grid` fill. `pending`: no fill, 1.5 px dashed `muted` outline. `running`: like `faded` plus a 2.5 px dashed `text` outline.
+- Left end cap: a half-ellipse (width = height × 0.32) in the first segment's fill darkened 15%. Right end: a full ellipse face (same width) in the last segment's fill lightened 12%, with a 1.5 px rim darkened 15%. For `pending` or `off` ends use the outline / `grid` style.
+- Depth: a top sheen, white at 18% alpha (light theme) or 8% (dark), over the top 28% of the body, clipped to the body.
+- `ring: true`: a 3 px `text` outline around that segment, 3 px outside it.
+- Give the group and each segment gids: `cyl-<gid>` and `seg-<gid>-<piece>`.
+
+## Layout (1920 x 1080)
+
+- Title: "From single flags to the best mixed flow"
+- Subtitle (wrap to 2 lines if needed, 21 px `muted`): "Each flow is a cylinder of 11 pieces, and every piece has its own Flagsmith flag. We tested ideas inside pieces, then whole cylinders, then single pieces, then swapped pieces in three parallel lanes, and let the mixed flows meet."
+- Five panels, each a `band` rounded rectangle (16 px corners), with a header inside at its top-left: a number badge (circle radius 17, `text` fill, number in `bg`, 18 px Inter Bold), the panel `title` to its right (25 px Inter SemiBold, `text`), the `caption` under it (17 px, `muted`, wrap to the panel width - 40), and the `scale` (16 px Inter Medium, `muted`) on the right end of the title line, right-aligned.
+- Top row, y 196 to 566: panel 1 x 64–604, panel 2 x 640–1196, panel 3 x 1232–1856.
+- Bottom row, y 606 to 1000: panel 4 x 64–1290, panel 5 x 1326–1856.
+- Arrows between panels: 2.5 px `muted` with a filled head: 1 → 2 and 2 → 3 horizontally across the gaps at y 381; 3 → 4 from panel 3's bottom edge (x 1320) curving down-left to panel 4's top edge (x 1200); 4 → 5 horizontally at y 803. Put each `arrows[i]` label (15 px Inter Medium, `muted`, on a `bg` box with 4 px padding) at the arrow's middle; labels for 1 → 2 and 2 → 3 sit above their arrows and may wrap to 2 lines of at most 110 px. The 3 → 4 arrow uses `arrows[1]`, the 4 → 5 arrow uses `arrows[2]`, the 1 → 2 arrow has no label, and 2 → 3 uses `arrows[0]`.
+
+### Panel 1: Inside a piece
+- For each of `method.feature_experiments` (three rows, starting 70 px under the caption, 72 px apart): the row label "<label> · <flag>" (16 px Inter Medium, `muted`, e.g. "Diff style · flow_view") and, under it, one pill per variant (16 px Inter Regular, 30 px tall, 14 px horizontal padding, 8 px gaps). The winner pill: `text` fill, `bg` text, with "✓ " before its name. Other pills: 1.5 px `grid` outline, `muted` text.
+- A small segment glyph left of each row (a 26 x 30 px slice of a cylinder in `neutral`) and the piece name under it in 13 px `muted` ("Flow view", "Sign-in"), to show which piece the experiment lives in.
+- Panel `result` at the bottom-left (18 px Inter Medium, `text`).
+
+### Panel 2: Whole flows
+- Three cylinders, all segments `solid` in their flow colour, length 330, height 40, left end at x 720, centres 110, 170 and 230 px under the panel top... use y 330, 400, 470.
+- Left of each: a node (radius 15, flow colour, white letter) at x 690. Right of each: the round-1 Journey completed rate from the bump `best_of_three` column ("36.0%", 18 px Inter SemiBold, `text`), and for Workbench an "out" pill (15 px, `muted` outline) after it.
+- A thin `muted` bracket joining A and C at the right with "too close" (14 px `muted`).
+- Panel `result` at the bottom-left (18 px Inter Medium).
+
+### Panel 3: Piece by piece
+- Two cylinders, length 420, height 40, left end x 1300, at y 352 ("Ablation") and y 452 ("Stacking"); a 15 px Inter SemiBold `muted` label above each.
+- Ablation: every segment `solid` in `neutral` except the `key_pieces`, which are `off` with `ring: true`. Text under it: `ablation` (16 px, `text`, wrapped to 500 px).
+- Stacking: every segment `faded` in `neutral` except the `key_pieces`, which are `solid` in `flow_a` with `ring: true`. Text under it: `stacking` (16 px, `text`).
+- Small piece labels (13 px `muted`) above the ablation cylinder for the four key pieces only, centred on their segments, staggered if they touch.
+
+### Panel 4: Three lanes in parallel
+- Piece labels row above the first lane: every piece in journey order, centred on its segment, 14 px `muted`, wrapped to two lines (e.g. "Repo / details").
+- Three lanes at y 760, 845, 930 (adjust to fit under the labels): left block at x 96: node (radius 16, the lane's baseline colour, white letter), "Lane A" (19 px Inter SemiBold) and the environment name ("Development", "Lane B", "Lane C", 14 px `muted`) under it.
+- Cylinder per lane: left end x 300, length 860, height 44. Segment state from the lane's rounds: a finished round → `solid` in the kept flow's colour, with `ring: true` when the kept flow differs from the lane's baseline (a swap); the lane's `running` piece → `running` in the baseline colour; untested → `faded` in the baseline colour.
+- Above each swapped segment, a small pill "swap" (13 px Inter SemiBold, `text` fill, `bg` text) touching the segment's top.
+- Right of each cylinder (x 1185): "8 / 11" (16 px Inter Medium, `muted`), the lane's finished rounds out of the piece count.
+- A vertical `muted` bracket left of the three cylinders (x 284) joining them, with "in parallel" written vertically beside it (14 px `muted`, rotated 90°).
+
+### Panel 5: Face-off
+- Three small mixed cylinders, length 300, height 28, left end x 1400, at y 700, 750, 800, each from its lane exactly as in panel 4 but with untested segments `faded` and no pills, gids `mix-a`, `mix-b`, `mix-c`; a node (radius 11, baseline colour, white letter) left of each at x 1378.
+- Three thin `muted` lines converge from the right ends of the mixes to the top of the big cylinder.
+- Big cylinder "Best mixed flow" (gid `best-mix`): length 380, height 52, left end x 1400, centre y 905. While `swap_stacking.faceoff` is null: all segments `pending`, with a large "?" (40 px Inter Bold, `muted`) centred on it, and `placeholder` text under it (16 px `muted`). When the face-off has a `winner`: the winner's mix, segments `solid`, plus "Mix <letter> wins" (18 px Inter SemiBold) under it.
+- Label `best` above the big cylinder's left end (17 px Inter SemiBold, `text`).
+
+## Footer
+- Line 1 (y 1030): the simulated-reviewers line ("Simulated reviewers: behaviour comes from the simulator's assumptions, so these runs test the method and Flagsmith's analysis, not real users.").
+- Line 2 (y 1054): "Each cylinder is one flow: 11 segments, one per piece, coloured by whose version it uses. Every piece is its own ui_* flag in Flagsmith."
+
+## Steps and SVG
+- `--steps`: frame 1 = title + panel 1; frame 2 adds panel 2 and arrow 1 → 2; frame 3 adds panel 3 and arrow 2 → 3; frame 4 adds panel 4 and arrow 3 → 4; frame 5 adds panel 5, arrow 4 → 5 and the footer.
+- `--svg` gids: `panel-1` … `panel-5`, `arrow-1-2` … `arrow-4-5`, the cylinder and segment gids above, `title`, `footer`.
+- Add `method` to `--only` and to the default chart list; output `docs/charts/method-map.png` and `-dark.png`.
+- Tests in test_chart_data.py for the pure parts: the lane segment states (solid / ring on a swap / running / faded), the mix segments, and validation that `journey_order` and `key_pieces` name real pieces.
+
+## README
+In the section "## The experiment journey", put this picture right after the paragraph and before the ladder picture:
+
+```markdown
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/method-map-dark.png">
+  <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" src="docs/charts/method-map.png">
+</picture>
+```
