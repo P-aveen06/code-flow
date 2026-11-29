@@ -1,0 +1,129 @@
+.flagsmith-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.flagsmith-doc section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.flagsmith-doc__table {
+  overflow-x: auto;
+  border: var(--border);
+  border-radius: var(--radius-md);
+}
+
+.flagsmith-doc__table table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.flagsmith-doc__table th,
+.flagsmith-doc__table td {
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: normal;
+  text-align: start;
+  border-bottom: var(--border);
+  vertical-align: top;
+}
+
+.flagsmith-doc__table th {
+  font-weight: var(--weight-label);
+}
+
+.flagsmith-doc__table thead {
+  background: var(--color-sunken);
+}
+
+.flagsmith-doc__table code {
+  white-space: nowrap;
+}
+
+.flagsmith-doc__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.flagsmith-doc ol,
+.flagsmith-doc ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.flagsmith-doc li + li {
+  margin-block-start: var(--space-2);
+}
+
+.flagsmith-doc__steps > li + li {
+  margin-block-start: var(--space-4);
+}
+
+.flagsmith-doc li > .flagsmith-doc__image,
+.flagsmith-doc li > pre {
+  margin-block-start: var(--space-2);
+}
+
+.flagsmith-doc figure {
+  margin: 0;
+}
+
+.flagsmith-doc figcaption {
+  margin-block-end: var(--space-1);
+  color: var(--color-text-muted);
+  font-weight: var(--weight-label);
+}
+
+.flagsmith-doc__image {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.flagsmith-doc__image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: var(--border);
+  border-radius: var(--radius-md);
+}
+
+.flagsmith-story__screenshots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25ch), 1fr));
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}
+
+.flagsmith-doc__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.flagsmith-setup {
+  width: 100%;
+  max-width: 74rem;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-7);
+}
+
+.flagsmith-setup pre {
+  overflow-x: auto;
+  padding: var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+  line-height: var(--leading-code);
+}
+
+/* Setup screenshots are 1600px wide; a smaller frame keeps each step and its picture on one screen. */
+.flagsmith-setup .flagsmith-doc__image {
+  max-width: min(100%, 760px);
+}

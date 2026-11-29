@@ -276,6 +276,7 @@
 .fc-landing__section {
   display: grid;
   gap: 16px;
+  min-width: 0;
 }
 
 .fc-landing__heading {
@@ -405,42 +406,9 @@
   line-height: var(--leading-body);
 }
 
-.fc-landing__flag-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.fc-landing__flag {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  box-sizing: border-box;
-  min-height: 152px;
-  padding: 20px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-canvas);
-}
-
-.fc-landing__stat {
-  margin: 0;
-  font-size: var(--text-h1);
-  font-weight: var(--weight-heading);
-  line-height: var(--leading-heading);
-}
-
-.fc-landing__flag-label {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-label);
-}
-
-.fc-landing__flag-title {
-  margin: 0;
-  font-size: var(--text-h3);
-  font-weight: var(--weight-heading);
-  line-height: var(--leading-heading);
+.fc-landing .flagsmith-story > section + section {
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border);
 }
 
 .fc-landing__repo-grid {
@@ -700,7 +668,6 @@
   }
 
   .fc-landing__commit-grid,
-  .fc-landing__flag-grid,
   .fc-landing__repo-grid {
     grid-template-columns: minmax(0, 1fr);
   }

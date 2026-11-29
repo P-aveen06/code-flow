@@ -14,11 +14,16 @@ Every experiment ran on our own Flagsmith 2.295.2 in Docker (project `code-flow`
 | `app_flow` confirmation | Development | 30,000 |
 | `app_flow` ablation, 4 rounds | Development | 40,000 |
 | `app_flow` stacking, 4 rounds | Development | 40,000 |
-| **Total** | | **128,500** |
+| `app_flow` swap stacking, lane A (11 rounds) | Development | 110,000 |
+| `app_flow` swap stacking, lanes B and C (5 rounds each) | Lane B, Lane C | 100,000 |
+| `app_flow` swap stacking, lanes B2 and C2 (combined round each) | Lane B2, Lane C2 | 20,000 |
+| `app_flow` face-off | Development | 10,000 |
+| `app_flow` face-off confirmation | Development | 30,000 |
+| **Total** | | **398,500** |
 
-- **About 128,500 simulated reviewers (about 1.3 lakh)**, counted from the run sizes recorded in this file.
-- **Over 330,000 flag requests.** The simulator evaluates flags remotely, so every flag fetch is one call to Flagsmith's identities endpoint: one per reviewer in the earlier experiments, two in every `app_flow` round (`getExperimentFlag("app_flow")`, then the identity's other flags), and three when a `ui_*` piece is split as its own experiment. On top of that, each reviewer tracks about 15 events, sent in batches.
-- **Flagsmith Cloud's Free plan** covers up to 50,000 requests a month and up to 100,000 users in experiments ([pricing](https://www.flagsmith.com/pricing), checked 29 Nov 2026). Our runs needed more than six times the requests, and the `app_flow` rounds alone used 122,000 fresh identities. Self-hosting also let us turn on Experimentation with `EXPERIMENTATION_ENABLED`.
+- **About 400,000 simulated reviewers (about 4 lakh)** counted in Flagsmith's analyses, from the run sizes recorded in this file. About 25,000 more were sent in rounds that were stopped or counted nobody (see swap stacking).
+- **Over 1.2 million flag requests.** The simulator evaluates flags remotely, so every flag fetch is one call to Flagsmith's identities endpoint: one per reviewer in the earlier experiments, two in every `app_flow` round (`getExperimentFlag("app_flow")`, then the identity's other flags), three when a `ui_*` piece is split as its own experiment, and eight in the combined swap rounds (six `ui_*` experiments at once). That adds up to over 1.2 million. On top of that, each reviewer tracks about 15 events, sent in batches.
+- **Flagsmith Cloud's Free plan** covers up to 50,000 requests a month and up to 100,000 users in experiments ([pricing](https://www.flagsmith.com/pricing), checked 29 Nov 2026). Our runs needed about 25 times those requests (more than even the Start-Up plan's 1,000,000 a month), and the `app_flow` rounds alone used about 390,000 fresh identities. Swap stacking also ran experiments in three environments at a time, five in all. Self-hosting also let us turn on Experimentation with `EXPERIMENTATION_ENABLED`.
 
 # flow_view experiment: results (simulated reviewers)
 
@@ -243,6 +248,8 @@ Each cell after the control is: value, lift vs a (95 % credible interval), win p
 
 Both pieces were pinned back to a until a larger sample could settle them. Then `app_flow` was set to a, so every other piece was fixed at Guided, and only `ui_flow_view_layout` was split as experiment "ui_flow_view_layout: a vs b vs c [confirm]". 30,000 fresh reviewers (`sim-confirm-1` to `sim-confirm-3`, 10,000 each, no dropped events) took 27 minutes to send.
 
+Note: the three 10,000 sends used the same simulator seed (7), so reviewer *i* in each batch drew the same random numbers. The sample is less independent than 30,000 separate reviewers, and its intervals are likely narrower than they should be. Swap stacking later re-tested the flow view with 10,000 independent reviewers (lane A round 1: Guided 36.8 %, Canvas 35.5 %, Workbench 31.0 %), with the same order. Every run from swap stacking on gives each sender its own seed.
+
 | Metric | a Guided (control), 10,175 | b Workbench, 9,898 | c Canvas, 9,927 |
 |---|---:|---:|---:|
 | Journey completed | 3,667, 36.0 % | 3,087, 31.2 %: −13.5 % (−16.8 % to −10.1 %), 0.0 % | 3,356, 33.8 %: −6.2 % (−9.7 % to −2.7 %), 0.0 % |
@@ -292,6 +299,112 @@ Closest calls: round 2 c +3.5 % (−3.3 % to +10.4 %), round 3 c +3.2 % (−3.6 
 - **Guided's flow view wins for the third time** (round 1 of stacking, the 30,000-reviewer check, and its share of the ablation gap). Workbench's is clearly worse.
 - **No Workbench or Canvas piece reached 95 %**, so Guided's version stays for the branch switch, the repos page and repo details. Our model does give Canvas's branch switch a very small edge (about 2 % at that step, under a point on completion), which fits round 2's +3.5 % but is too small for 10,000 reviewers to confirm.
 
+## Swap stacking in three parallel lanes (29 Nov, 10,000 reviewers per round)
+
+The stacking above kept `app_flow` split, so each piece's result was an average over all three flows. Swap stacking tests each piece inside one fixed flow. Take a whole flow as the baseline. For one piece at a time, give a third of the reviewers the baseline's own piece and a third each the other two flows' versions of that piece inside the baseline. A swap replaces the baseline's piece only when Flagsmith gives it at least a 95 % chance to beat the baseline's own on Journey completed. Then go on to the next piece. After all 11 pieces, the baseline has turned into the best mixed flow it can reach.
+
+We ran it three times, with Guided, Workbench and Canvas each as the baseline, **at the same time**, each in its own Flagsmith environment:
+
+| Lane | Flagsmith environment | Baseline | Control in every round |
+|---|---|---|---|
+| A | Development | Guided | a |
+| B | Lane B, then Lane B2 (copies of Development) | Workbench | b |
+| C | Lane C, then Lane C2 (copies of Development) | Canvas | c |
+
+A Flagsmith environment has its own flag states, identities, experiments and analysis, so the lanes could not mix: lane B's experiments only ever saw lane B's reviewers. `ui_<piece>=split:b` plus `--control b` make Flagsmith's own analysis compare against the lane's baseline (PR #12). Every round used new identities and its own simulator seed. With three lanes sending at once a round took about 15 minutes instead of 10, but three rounds finished together, so the whole run took about half as long as one lane after another.
+
+**What went wrong on the way, and how it was fixed.** Lanes B and C were copied from Development while lane A's sign-in round was running. The copy took that experiment's traffic rule with it, as a system segment that Flagsmith only lets its own experiment change. So in lanes B and C the sign-in screen stayed a random a/b/c mix: round 6 (sign-in) counted no reviewers there, and in rounds 1 to 5 every reviewer saw a random sign-in. That mix is independent of the piece being tested, so rounds 1 to 5 stay fair, only a little noisier. Rounds 6 to 11 for B and C moved to clean copies made once nothing was running (Lane B2 and Lane C2, carrying the round 1 to 5 pins). To save time, those six pieces ran as **one combined round per lane**: all six split at once, each as its own Flagsmith experiment, on one batch of 10,000 reviewers. Each piece is split independently of the others, so each comparison stays fair. Lesson: never copy an environment while an experiment is running in it.
+
+### Lane A: Guided as the baseline (Development)
+
+| Round | Piece | Journey completed: own / Workbench's / Canvas's | Win probability vs own | Pinned |
+|---:|---|---|---|---|
+| 1 | flow view | 36.8 / 31.0 / 35.5 % | 0.0 %, 13.0 % | Guided |
+| 2 | branch switch | 35.7 / 36.4 / 36.5 % | 72.5 %, 75.7 % | Guided |
+| 3 | repos | 35.8 / 35.3 / 36.3 % | 34.4 %, 65.6 % | Guided |
+| 4 | repo details | 36.4 / 34.2 / 37.3 % | 2.3 %, 77.2 % | Guided |
+| 5 | landing | 36.2 / 34.5 / 33.6 % | 6.3 %, 1.1 % | Guided |
+| 6 | sign-in | 36.0 / **38.9** / 36.8 % | **99.0 %**, 73.8 % | **Workbench** |
+| 7 | colours | 36.5 / 36.4 / 37.7 % | 47.9 %, 84.9 % | Guided |
+| 8 | buttons | 36.2 / 37.7 / 36.8 % | 88.7 %, 70.0 % | Guided |
+| 9 | font family | 36.4 / 36.7 / 37.8 % | 59.4 %, 86.7 % | Guided |
+| 10 | font weight | 35.7 / 36.3 / 36.2 % | 69.6 %, 65.8 % | Guided |
+| 11 | line spacing | 36.9 / 38.2 / 36.6 % | 86.3 %, 41.0 % | Guided |
+
+Workbench's sign-in won with +8.0 % (+1.3 % to +14.8 %): it has the fewest clicks of the three.
+
+### Lane B: Workbench as the baseline
+
+| Round | Piece | Journey completed: own / Guided's / Canvas's | Win probability vs own | Pinned |
+|---:|---|---|---|---|
+| 1 | flow view | 28.8 / **35.1** / 31.1 % | **100.0 %**, 97.6 % | **Guided** |
+| 2 | branch switch | 33.1 / 34.5 / 34.7 % | 89.2 %, 90.8 % | Workbench |
+| 3 | repos | 34.2 / 35.0 / 32.8 % | 74.7 %, 10.6 % | Workbench |
+| 4 | repo details | 34.3 / 35.8 / 35.2 % | 89.7 %, 77.5 % | Workbench |
+| 5 | landing | 34.4 / 34.2 / 31.4 % | 40.8 %, 0.3 % | Workbench |
+| 6–11 (B2, combined) | sign-in | 33.7 / 34.1 / 35.6 % | 62.7 %, 94.0 % | Workbench |
+| | colours | 34.8 / 35.0 / 33.4 % | 54.3 %, 11.2 % | Workbench |
+| | buttons | 34.8 / 34.7 / 33.8 % | 48.6 %, 18.6 % | Workbench |
+| | font family | 35.0 / 34.5 / 33.7 % | 33.7 %, 12.0 % | Workbench |
+| | font weight | 35.9 / 33.9 / 33.4 % | 4.2 %, 1.1 % | Workbench |
+| | line spacing | 34.7 / 34.4 / 34.1 % | 39.1 %, 31.0 % | Workbench |
+
+In round 1 both swaps beat Workbench's flow view; Guided's (+21.9 %, +13.3 % to +30.5 %) was the larger. After it was pinned, Workbench's completion rose from 28.8 % to about 34 %.
+
+### Lane C: Canvas as the baseline
+
+| Round | Piece | Journey completed: own / Guided's / Workbench's | Win probability vs own | Pinned |
+|---:|---|---|---|---|
+| 1 | flow view | 32.5 / **35.1** / 30.8 % | **98.6 %**, 6.7 % | **Guided** |
+| 2 | branch switch | 34.7 / 32.7 / 33.7 % | 3.6 %, 18.1 % | Canvas |
+| 3 | repos | 34.2 / 34.6 / 35.7 % | 62.6 %, 89.9 % | Canvas |
+| 4 | repo details | 34.9 / 34.8 / 33.4 % | 46.8 %, 10.5 % | Canvas |
+| 5 | landing | 33.2 / **36.8** / 35.9 % | **99.8 %**, 98.8 % | **Guided** |
+| 6–11 (C2, combined) | sign-in | 36.1 / 36.4 / **38.4** % | 58.6 %, **96.6 %** | **Workbench** |
+| | colours | 37.5 / 36.5 / 36.9 % | 20.0 %, 32.1 % | Canvas |
+| | buttons | 36.8 / 37.5 / 36.7 % | 72.8 %, 47.2 % | Canvas |
+| | font family | 36.4 / 37.4 / 37.1 % | 79.0 %, 72.1 % | Canvas |
+| | font weight | 37.0 / 36.0 / 38.0 % | 19.3 %, 79.8 % | Canvas |
+| | line spacing | 36.7 / 38.0 / 36.2 % | 87.5 %, 35.0 % | Canvas |
+
+### The three mixed flows
+
+- **Mix A:** Guided, with Workbench's sign-in.
+- **Mix B:** Workbench, with Guided's flow view.
+- **Mix C:** Canvas, with Guided's flow view, Guided's landing and Workbench's sign-in.
+
+Two pieces won across lanes: Guided's flow view (lanes B and C, and it held in A) and Workbench's sign-in (lanes A and C; 94.0 % in B). No colour, font or button swap reached 95 % in any lane.
+
+### Face-off: the three mixed flows head to head
+
+`app_flow` split 34/33/33 in Development, with every `ui_*` piece set to `map:a=<lane A pin>,b=<lane B pin>,c=<lane C pin>`, so a, b and c each served one lane's mixed flow (PR #12).
+
+**10,000 reviewers** (`sim-faceoff-01`), exposures 3,376 / 3,312 / 3,312:
+
+| Metric | Mix A (control) | Mix B | Mix C |
+|---|---:|---:|---:|
+| Journey completed | 35.7 % | 35.1 %: −1.7 % (−8.1 % to +4.7 %), 30.0 % | 37.9 %: +6.1 % (−0.6 % to +12.7 %), 96.3 % |
+| Import completed | 79.0 % | 74.7 %: −5.5 % (−8.0 % to −3.0 %), 0.0 % | 77.4 %: −2.1 % (−4.6 % to +0.4 %), 5.0 % |
+| Diff understood | 60.8 % | 58.1 %, 1.0 % | 60.2 %, 31.4 % |
+| Journey clicks | 3.4 | 3.6 (+5.4 %) | 3.8 (+10.1 %, +3.1 % to +17.1 %) |
+| Dead clicks | 1.2 | 1.6 (+32.2 %) | 1.5 (+21.9 %, +17.1 % to +26.7 %) |
+
+Mix C cleared 95 % only just, and its interval still touched zero, so following our own lesson we confirmed it with a larger sample.
+
+**30,000 reviewers** (`sim-faceoff-c1` to `c3`, three senders with their own seeds, no dropped events), exposures 10,234 / 9,896 / 9,870:
+
+| Metric | Mix A (control) | Mix B | Mix C |
+|---|---:|---:|---:|
+| Journey completed | 37.0 % | 32.5 %: −12.2 % (−15.6 % to −8.9 %), 0.0 % | 36.9 %: −0.2 % (−3.8 % to +3.4 %), 45.6 % |
+| Import completed | 78.1 % | 73.2 %: −6.3 % (−7.7 % to −4.8 %), 0.0 % | 77.4 %: −1.0 % (−2.4 % to +0.5 %), 9.8 % |
+| Diff understood | 61.8 % | 55.5 %: −10.2 % (−12.3 % to −8.1 %), 0.0 % | 60.3 %: −2.5 % (−4.6 % to −0.3 %), 1.2 % |
+| Journey clicks | 3.6 | 3.4 (−5.7 %) | 3.7 (+3.7 %, −0.1 % to +7.5 %) |
+| Dead clicks | 1.2 | 1.7 (+32.4 %) | 1.5 (+24.1 %, +21.3 % to +26.9 %) |
+
+- **With three times the sample, Mix A and Mix C finish level** (37.0 % and 36.9 %). The larger sample gives the more accurate answer: Mix C's lead in the 10,000-reviewer round was an early result.
+- **Mix A is ahead where they differ:** more reviewers understand the diff, fewer dead clicks, and slightly more finished imports. Mix B trails on everything except total clicks.
+- **The swap that mattered is Workbench's sign-in.** It joined Guided in lane A and Canvas in lane C, and it is the one piece in the final pick that is not Guided's.
+
 ## Decision
 
-The whole method (best of three, ablation, stacking) lands on Guided wherever the flows differ in how many reviewers finish, and Guided causes the fewest dead clicks in every ablation round. **Flow A (Guided) is the pick for Production.** Development is pinned to Flow A: `app_flow` a and every `ui_*` piece a.
+Best of three, ablation and stacking landed on Guided. Swap stacking then asked whether Guided could be improved with the other flows' pieces, and whether a Workbench or Canvas base with the best pieces could catch up. Run three ways in parallel, it found one improvement, Workbench's sign-in, and the face-off confirmed with 30,000 reviewers that the mixed Guided is the strongest overall. **The pick is Mix A: Guided with Workbench's sign-in.** Development is pinned to it: `app_flow` a, `ui_signin_layout` b and every other `ui_*` piece a.

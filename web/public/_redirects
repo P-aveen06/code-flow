@@ -1,3 +1,5 @@
 /repo/* / 200
 /github / 200
 /github/* / 200
+/setup-flagsmith / 200
+/setup-flagsmith/ / 200

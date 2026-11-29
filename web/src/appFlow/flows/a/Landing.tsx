@@ -3,7 +3,6 @@
 // The main "Sign in with GitHub" button calls useSignIn().start(), so the sign-in piece decides
 // what happens. Signed-in visitors go to their repositories instead.
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { SignInImport } from "../../../pages/SignInImport";
 import { displaySubdir, importProgress, importSteps } from "../../../pages/importHelpers";
 import { githubReposPath, repoPath } from "../../../router";
@@ -18,9 +17,10 @@ import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import type { UrlImportJob } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { DemoVideoLink } from "../../ui/DemoVideoLink";
+import { FlagsmithStory } from "../../ui/FlagsmithStory";
 import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Callout, Chip, Header, Icon } from "./kit";
-import type { IconName } from "./kit";
 import "./entry.css";
 
 const DEMO_COMMIT_PREFIX = "47c774b";
@@ -31,24 +31,6 @@ const repoStatusLabels: Record<RepoStatus, string> = {
 };
 
 const steps = ["Sign in", "Pick a repo and branch", "Read each commit as a flow"];
-
-const flagsmithCards: { icon: IconName; title: ReactNode; text: ReactNode }[] = [
-  {
-    icon: "layers",
-    title: <><code>flow_view</code> experiment</>,
-    text: <>Overlay + summary won with a <strong>30.6% relative lift in understanding</strong> in a run with 1,300 simulated reviewers. It rolled out in Production.</>,
-  },
-  {
-    icon: "flag",
-    title: "Flag checks in the diagram",
-    text: "Finds Flagsmith and OpenFeature flag checks in the code and shows which calls they guard.",
-  },
-  {
-    icon: "code",
-    title: <code>variant_preview</code>,
-    text: "Previews flow view and layout variants in Development only.",
-  },
-];
 
 type UrlImport = ReturnType<typeof useUrlImport>;
 
@@ -383,6 +365,7 @@ export function LandingA() {
               Open the Flagsmith demo <Icon name="arrow-right" size={16} />
             </Button>
             <SkillDownloadLink className="btn btn--secondary" />
+            <DemoVideoLink className="btn btn--secondary" />
           </div>
           <details
             id="public-url-form"
@@ -432,17 +415,7 @@ export function LandingA() {
 
         <section className="fa-landing__flags" aria-labelledby="flags-use-title">
           <h2 id="flags-use-title" className="fa-landing__section-title">How Flagsmith is used</h2>
-          <div className="fa-landing__flag-grid">
-            {flagsmithCards.map(({ icon, title, text }, index) => (
-              <article key={index} className="fa-card fa-landing__flag">
-                <div className="fa-landing__flag-head">
-                  <span className="fa-landing__flag-icon" aria-hidden="true"><Icon name={icon} size={16} /></span>
-                  <h3 className="fa-landing__flag-title">{title}</h3>
-                </div>
-                <p className="fa-landing__flag-text">{text}</p>
-              </article>
-            ))}
-          </div>
+          <FlagsmithStory />
         </section>
 
         <AnalyzedRepos repos={repos} waking={waking} />

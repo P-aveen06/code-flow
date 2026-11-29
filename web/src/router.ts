@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type Route =
   | { page: "landing" }
+  | { page: "setup-flagsmith" }
   | { page: "signin" }
   | { page: "viewer"; id: string }
   | { page: "github-repos" }
@@ -14,6 +15,7 @@ function validRepoId(id: string) {
 
 export function parsePath(pathname: string): Route {
   if (pathname === "/") return { page: "landing" };
+  if (pathname === flagsmithSetupPath || pathname === `${flagsmithSetupPath}/`) return { page: "setup-flagsmith" };
   if (/^\/signin\/?$/.test(pathname)) return { page: "signin" };
   if (/^\/github\/?$/.test(pathname)) return { page: "github-repos" };
   const github = /^\/github\/([1-9]\d{0,15})\/?$/.exec(pathname);
@@ -35,6 +37,7 @@ export function repoPath(id: string): string {
 }
 
 export const githubReposPath = "/github";
+export const flagsmithSetupPath = "/setup-flagsmith";
 
 export function githubRepoPath(repoId: number, branch?: string): string {
   return `${githubReposPath}/${repoId}${branch ? `?${new URLSearchParams({ branch })}` : ""}`;

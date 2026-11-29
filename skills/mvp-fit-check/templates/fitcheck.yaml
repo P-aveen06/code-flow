@@ -41,3 +41,13 @@ pieces:
     a: {sign_in: {probability: 0.98}}
     b: {sign_in: {probability: 1.10}}
     c: {sign_in: {probability: 1.03, dead_click_rate: 0.9}}
+
+# For live runs, agree these choices and freeze the config before enrollment.
+# Meaningful lift is an absolute rate difference (0.02 = 2 percentage points).
+# Omit samples to use the defaults shown. Increase them if the study needs it.
+# live:
+#   eligibility: First eligible signed-out session entering activation
+#   completion: First project created by the enrolled visitor
+#   conversion_window_seconds: 86400
+#   meaningful_lift: 0.02
+#   samples: {bundle: 1000, confirm-1: 10000, confirm-2: 30000, ablate: 10000, swap: 10000, faceoff: 30000}

@@ -1,4 +1,5 @@
 import { AppLink } from "../AppLink";
+import { DemoVideoLink } from "../appFlow/ui/DemoVideoLink";
 import { SkillDownloadLink } from "../appFlow/ui/SkillDownloadLink";
 import { repoPath } from "../router";
 
@@ -18,6 +19,7 @@ export function LandingHero() {
           </AppLink>
           <a href="#import" className="btn">Analyze your own repo</a>
           <SkillDownloadLink className="btn" />
+          <DemoVideoLink className="btn" />
         </div>
       </div>
       <figure className="landing__shot">

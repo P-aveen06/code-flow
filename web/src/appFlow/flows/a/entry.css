@@ -687,6 +687,7 @@
 .fa-landing__flags {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .fa-landing__section-title {
@@ -697,51 +698,12 @@
   letter-spacing: -0.028em;
 }
 
-.fa-landing__flag-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.fa-card.fa-landing__flag {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 20px;
-}
-
-.fa-landing__flag-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.fa-landing__flag-icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-
-.fa-landing__flag-title {
-  margin: 0;
-  font-size: var(--text-h3);
-  font-weight: var(--weight-heading);
-  line-height: var(--leading-heading);
-}
-
-.fa-landing__flag-text {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
-.fa-landing__flag-text strong {
-  color: var(--color-text);
-  font-weight: var(--weight-heading);
+.fa-landing__flags .flagsmith-story {
+  padding: clamp(var(--space-3), 3vw, var(--space-6));
+  border: var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 /* Analyzed repositories */
@@ -968,8 +930,7 @@
 /* Narrower screens: stack the columns (the desktop target is 1440 px wide) */
 
 @media (max-width: 860px) {
-  .fa-landing__steps,
-  .fa-landing__flag-grid {
+  .fa-landing__steps {
     grid-template-columns: minmax(0, 1fr);
   }
 

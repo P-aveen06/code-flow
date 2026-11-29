@@ -2,11 +2,13 @@
 
 import json
 from dataclasses import asdict
+from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 
 from .config import ARMS, Config, fields, integer, number
-from .flagsmith_admin import CLOUD, Admin, APIError, api_base
+from .flagsmith_admin import CLOUD, Admin, APIError, api_base, plan_data
+from .runlog import now, timestamp
 from .sim import Outcomes, assigned_arm
 
 
@@ -26,7 +28,7 @@ def simulate(config: Config, row: dict, sdk=None) -> dict:
             flow = flags.get_flag(config.flow_flag)
             if (
                 not plan.enabled
-                or json.loads(plan.value).get("round") != row["cohort"]
+                or json.loads(plan.value) != plan_data(row)
                 or not flow.enabled
                 or flow.value not in ARMS
             ):
@@ -73,10 +75,9 @@ def simulate(config: Config, row: dict, sdk=None) -> dict:
 def simulate_remote(
     config: Config, row: dict, admin: Admin, env: dict[str, str]
 ) -> dict:
+    from flagsmith import Flagsmith
     from flagsmith.analytics import DEFAULT_EVENT_API_URL, EventProcessorConfig
     from flagsmith.exceptions import FlagsmithClientError
-
-    from flagsmith import Flagsmith
 
     key_name = f"FLAGSMITH_ENV_KEY_{row['lane'].upper()}"
     key = env.get(key_name)
@@ -88,20 +89,21 @@ def simulate_remote(
         DEFAULT_EVENT_API_URL if admin.base == CLOUD else admin.base.removesuffix("v1/")
     )
     events = api_base(env.get("FLAGSMITH_EVENTS_URL", default_events))
-    client = Flagsmith(
-        environment_key=key,
-        api_url=admin.base,
-        enable_events=row.get("experiment") is not None,
-        event_processor_config=EventProcessorConfig(events_api_url=events),
-    )
     try:
-        return simulate(config, row, client)
+        client = Flagsmith(
+            environment_key=key,
+            api_url=admin.base,
+            enable_events=row.get("experiment") is not None,
+            event_processor_config=EventProcessorConfig(events_api_url=events),
+        )
+        try:
+            return simulate(config, row, client)
+        finally:
+            client.close()
     except FlagsmithClientError:
         raise ValueError(
             "Flagsmith SDK evaluation failed. Check the SDK key, endpoint and round status."
         ) from None
-    finally:
-        client.close()
 
 
 def validate_counts(config: Config, values: dict) -> dict:
@@ -133,17 +135,40 @@ def validate_counts(config: Config, values: dict) -> dict:
     return checked
 
 
-def snapshot(config: Config, row: dict, path: Path) -> dict:
+def snapshot(
+    config: Config, row: dict, path: Path, *, cutoff: datetime | None = None
+) -> dict:
     data = fields(
-        json.loads(path.read_text(encoding="utf-8")), "snapshot", {"round", "arms"}
+        json.loads(path.read_text(encoding="utf-8")),
+        "snapshot",
+        {"round", "arms"},
+        {"source", "as_of"},
     )
     if data["round"] != row["cohort"]:
         raise ValueError("The snapshot cohort does not match the active round.")
+    if row.get("source") == "live":
+        if data.get("source") != "live":
+            raise ValueError("The cohort export must declare live traffic.")
+        as_of = timestamp(data.get("as_of"))
+        if not timestamp(row["started"]) <= as_of <= timestamp(now()):
+            raise ValueError(
+                "The export timestamp must be between enrollment start and now."
+            )
+        if cutoff is not None and as_of < cutoff:
+            raise ValueError(
+                "Supply an export taken after the conversion window closed."
+            )
     return validate_counts(config, data["arms"])
 
 
 def native_results(
-    config: Config, admin: Admin, environment: dict, row: dict, refresh: bool
+    config: Config,
+    admin: Admin,
+    environment: dict,
+    row: dict,
+    refresh: bool,
+    *,
+    cutoff: datetime | None = None,
 ) -> tuple[dict, dict] | None:
     path = admin.experiment_path(environment, row)
     if refresh:
@@ -163,9 +188,16 @@ def native_results(
     if (
         (request := computation.get("refresh_requested_at"))
         and not computation.get("is_final")
-        and (computation.get("as_of") or "") < request
+        and (
+            not computation.get("as_of")
+            or timestamp(computation["as_of"]) < timestamp(request)
+        )
     ):
         return None
+    if cutoff is not None:
+        as_of = computation.get("as_of")
+        if not as_of or not cutoff <= timestamp(as_of) <= timestamp(now()):
+            return None
     experiment = admin.call("GET", path)
     ids = {item["metric_name"]: item["metric"] for item in experiment["metrics"]}
     metrics = {item["metric_id"]: item for item in payload["metrics"]}

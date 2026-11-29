@@ -38,6 +38,6 @@ python "$FITCHECK" run --phase all --n 2000 --dry-run --config "$CONFIG" --run-d
 python "$FITCHECK" report --dry-run --config "$CONFIG" --run-dir "$RUN_DIR"
 ```
 
-Open `mvp-fit-report.md`. The example combines recorded code-flow context with a new simulated rehearsal. Its verdict describes the assumptions in that run. Use a fresh run directory to repeat it or compare different assumptions. Add your venv, run directory and credential file to your local ignore rules.
+Open `mvp-fit-report.md` in the app repository. The rehearsal uses 2,000 visitors per round to verify the workflow. Fit requires an adequately sampled face-off (at least 30,000 visitors). The example combines recorded code-flow context with a new simulated rehearsal. Its verdict describes the assumptions in that run. Use a fresh run directory to repeat it or compare different assumptions. Add your venv, run directory and credential file to your local ignore rules.
 
 For your own app, start with `python "$FITCHECK" init --dry-run`, edit `fitcheck.yaml`, and follow [the skill](SKILL.md). For live experiments see [Flagsmith setup](references/flagsmith-setup.md) and [app wiring](references/wiring.md). [Method and evidence rules](references/method.md)
