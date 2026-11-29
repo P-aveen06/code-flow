@@ -37,6 +37,23 @@ Built for the WeMakeDevs × Flagsmith Toggle Wars hackathon, Track 01
 - **Without Flagsmith,** code-flow falls back to the earlier UI with fixed
   defaults, no experiment runs, and the diagrams lose their live paths.
 
+## The experiment journey
+
+Every stage asked one question of simulated reviewers sent through our
+self-hosted Flagsmith, and its result decided the next stage. The charts are
+drawn from [docs/charts/experiments.json](docs/charts/experiments.json) by
+`make charts`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/method-map-dark.png">
+  <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" src="docs/charts/method-map.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/experiment-ladder-dark.png">
+  <img alt="Eleven experiment stages from 26 to 29 November with the simulated reviewers in each, from 1,000 for the first app_flow round to 40,000 each for ablation and stacking, and the result of each stage that led to the next" src="docs/charts/experiment-ladder.png">
+</picture>
+
 ## Which whole app helps reviewers finish? · `app_flow`
 
 We built three complete versions of the reviewer journey (landing, sign-in,
@@ -61,12 +78,38 @@ number is Flagsmith's own analysis:
    at a time as a/b/c experiments. Guided's version won or held every one, and
    Workbench's flow view was clearly worse.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/rank-bump-dark.png">
+  <img alt="Bump chart of the rank of A Guided, B Workbench and C Canvas on Journey completed in each of 21 rounds: the order shuffles in the 1,000-reviewer rounds, then Guided ranks first in the larger confirmation round and in all four ablation rounds" src="docs/charts/rank-bump.png">
+</picture>
+
 Along the way, a quicker pass of eleven 1,000-reviewer rounds gave two early
 results at 98% that differed from our own assumptions. For a more accurate
 answer we re-ran the bigger one, the flow view, with 30,000 reviewers, and
 Guided came out ahead (Guided 36.0%, Canvas 33.8%, Workbench 31.2%).
 The lesson we kept: size each round for the gap you need to see, and confirm a
 narrow result with a larger sample before rolling it out.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/sample-size-dark.png">
+  <img alt="Lift against control for every comparison against reviewers per variant on a log scale: intervals are wide at a few hundred reviewers per variant and narrow at thousands, and Canvas's flow view moves from an early +28% at 1,000 reviewers to -6% in the larger confirmation round" src="docs/charts/sample-size.png">
+</picture>
+
+**Swap stacking, running now.** Three lanes run in parallel, each in its own
+Flagsmith environment and each starting from one whole flow. Every round tries
+the other two flows' version of one piece, and a swap stays only when Flagsmith
+is at least 95% sure it beats the lane's own piece. The three mixed flows then
+meet in a face-off.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-lanes-dark.png">
+  <img alt="Three swap-stacking lanes, one per starting flow, with one tile per piece showing whose version each lane kept: lane A kept Guided's pieces except Workbench's sign-in, and lanes B and C took Guided's flow view" src="docs/charts/swap-lanes.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-faceoff-dark.png">
+  <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
+</picture>
 
 **Flow A (Guided) is the pick**, and it is pinned in Development.
 [Full results, every round](docs/experiment-results.md#app_flow-experiment-which-whole-app-helps-reviewers-finish-simulated-reviewers) · [How the rounds run](docs/APP_FLOW_BUILD.md)
