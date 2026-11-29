@@ -39,10 +39,8 @@ from flagsmith_setup import (
 )
 
 FLOWS = ("a", "b", "c")
-# 34/33/33 in whole percentages, as app_flow's split and the simulator's STACKING_SPLIT.
-SPLIT = {"a": 0, "b": 33, "c": 33}
 APP_FLOW_SETTINGS = ("off", "split", *FLOWS)
-UI_SETTINGS = ("off", "flow", "split", *FLOWS)
+UI_SETTINGS = ("off", "flow", "split", *FLOWS, *(f"split:{flow}" for flow in FLOWS))
 FLAG_NAMES = (APP_FLOW_FLAG.name, *UI_SWITCH_NAMES)
 ACTIVE_STATES = ("running", "paused")
 
@@ -58,6 +56,20 @@ def settings_for(name: str) -> tuple[str, ...]:
     return APP_FLOW_SETTINGS if name == APP_FLOW_FLAG.name else UI_SETTINGS
 
 
+def parse_map(setting: str) -> dict[str, str]:
+    """Require each flow exactly once and only a, b, c or off as mapped values."""
+    entries = setting.removeprefix("map:").split(",")
+    mapping: dict[str, str] = {}
+    for entry in entries:
+        flow, separator, value = entry.partition("=")
+        if not separator or flow not in FLOWS or flow in mapping or value not in (*FLOWS, "off"):
+            raise SetupError("Use map:a=<v>,b=<v>,c=<v> with each flow once and v in a, b, c, off.")
+        mapping[flow] = value
+    if set(mapping) != set(FLOWS):
+        raise SetupError("Use map:a=<v>,b=<v>,c=<v> with all three flows present.")
+    return mapping
+
+
 def parse_assignments(entries: list[str]) -> dict[str, str]:
     """Parse NAME=SETTING entries, such as ui_buttons=off, into flag name -> setting."""
     assignments: dict[str, str] = {}
@@ -68,7 +80,10 @@ def parse_assignments(entries: list[str]) -> dict[str, str]:
             raise SetupError(f"Use NAME=SETTING, such as ui_buttons=off; got {entry!r}.")
         if name not in FLAG_NAMES:
             raise SetupError(f"Unknown flag {name!r}. Use app_flow or a ui_ switch name.")
-        if setting not in settings_for(name):
+        if name in UI_SWITCH_NAMES and setting.startswith("map:"):
+            mapping = parse_map(setting)
+            setting = "map:" + ",".join(f"{flow}={mapping[flow]}" for flow in FLOWS)
+        elif setting not in settings_for(name):
             raise SetupError(
                 f"{name} takes one of {', '.join(settings_for(name))}; got {setting!r}."
             )
@@ -94,12 +109,14 @@ def describe(feature: Record, state: Record) -> str:
     value = state["feature_state_value"]
     if not state["enabled"]:
         return "off"
-    if not any(weights.values()) and (value in FLOWS or value == "flow"):
+    if not any(weights.values()) and (
+        value in FLOWS or value == "flow" or str(value).startswith("map:")
+    ):
         return str(value)
-    if value == "a" and {name: weight for name, weight in weights.items() if weight} == {
-        name: weight for name, weight in SPLIT.items() if weight
+    if value in FLOWS and {name: weight for name, weight in weights.items() if weight} == {
+        name: 33 for name in FLOWS if name != value
     }:
-        return "split"
+        return "split" if value == "a" else f"split:{value}"
     shown = ", ".join(f"{name} {weight:g}%" for name, weight in sorted(weights.items()) if weight)
     return f"custom (value {value!r}{', ' + shown if shown else ''})"
 
@@ -117,8 +134,13 @@ def target_for(name: str, setting: str, feature: Record, state: Record) -> Targe
         }
         weights = {value: int(current.get(value) or 0) for value in values}
         return Target(False, str(state["feature_state_value"]), weights)
-    if setting == "split":
-        return Target(True, "a", {value: SPLIT.get(value, 0) for value in values})
+    if setting == "split" or setting.startswith("split:"):
+        control = "a" if setting == "split" else setting.removeprefix("split:")
+        return Target(
+            True,
+            control,
+            {value: 33 if value in FLOWS and value != control else 0 for value in values},
+        )
     return Target(True, setting, {value: 0 for value in values})
 
 

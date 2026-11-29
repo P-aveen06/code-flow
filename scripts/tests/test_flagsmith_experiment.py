@@ -863,3 +863,90 @@ def test_ui_switch_stacking_split_serves_a_as_control_with_its_option_at_zero(ca
         {"multivariate_feature_option": 23, "percentage_allocation": 0},
     ]
     assert "a 34%, b 33%, c 33%" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("control", ["b", "c"])
+@pytest.mark.parametrize("winner", ["a", "b", "c"])
+def test_ui_control_applies_to_create_status_refresh_and_rollout(control, winner, capsys):
+    client = FakeClient("ui_buttons")
+    client.flag_state["feature_state_value"] = control
+    by_value = {
+        option["string_value"]: option["id"] for option in client.feature["multivariate_options"]
+    }
+    client.flag_state["multivariate_feature_state_values"] = [
+        {
+            "multivariate_feature_option": option,
+            "percentage_allocation": 0 if flow == control else 33,
+        }
+        for flow, option in by_value.items()
+    ]
+    api = script.ExperimentAPI(client, dry_run=False)
+    options = {"experiment_flag": "ui_buttons", "control": control, "round_label": "swap"}
+    script.run(api, "create", **options)
+    created = next(body for _, path, body in client.writes if path == EXPERIMENTS)
+    assert created["experiment_rollout"]["feature_state_value"] == {
+        "type": "string",
+        "value": control,
+    }
+    assert script.EXPERIMENTS["ui_buttons"].control == "a"
+    assert {
+        row["multivariate_feature_option"]: row["percentage_allocation"]
+        for row in created["experiment_rollout"]["multivariate_feature_state_values"]
+    } == {option: 0 if flow == control else 33 for flow, option in by_value.items()}
+    client.exposures = {
+        "payload": {
+            "timeseries": {
+                "points": [
+                    {
+                        "new_identities": {
+                            "control": 75,
+                            **{flow: 60 for flow in by_value if flow != control},
+                        }
+                    }
+                ]
+            }
+        }
+    }
+    script.run(api, "status", **options)
+    assert f"{control} (control)" in capsys.readouterr().out
+    script.run(api, "refresh", wait_seconds=1, **options)
+    assert f"{control} (control)" in capsys.readouterr().out
+    script.run(api, "rollout", winner, **options)
+    expected = (
+        {"rollout_decision": "control"}
+        if winner == control
+        else {"rollout_decision": "variant", "rollout_variant": by_value[winner]}
+    )
+    assert ("POST", f"{DETAIL}complete/", expected) in client.writes
+
+
+@pytest.mark.parametrize("experiment", ["app_flow", "flow_view", "flow_direction", "github_signin"])
+def test_cli_rejects_control_for_non_ui_experiments(experiment, monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["flagsmith_experiment.py", "--experiment", experiment, "--control", "a", "status"],
+    )
+    with pytest.raises(SystemExit):
+        script.main()
+    assert "--control is valid only for ui_*" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["create", "status", "refresh", "rollout"])
+@pytest.mark.parametrize("after_command", [False, True])
+def test_cli_passes_ui_control_to_every_command(command, after_command, monkeypatch):
+    captured = []
+    monkeypatch.setattr(script, "read_env", lambda path: {"FLAGSMITH_ADMIN_API_KEY": "test-only"})
+    monkeypatch.setattr(
+        script,
+        "run",
+        lambda api, action, variant, **options: captured.append((action, variant, options)),
+    )
+    args = ["flagsmith_experiment.py", "--dry-run", "--experiment", "ui_buttons"]
+    args += [command, "--control", "b"] if after_command else ["--control", "b", command]
+    if command == "rollout":
+        args += ["--variant", "b"]
+    monkeypatch.setattr(sys, "argv", args)
+    assert script.main() == 0
+    assert captured[0][0] == command
+    assert captured[0][2]["control"] == "b"

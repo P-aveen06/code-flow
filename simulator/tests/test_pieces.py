@@ -422,3 +422,84 @@ def test_pieces_only_apply_to_pieces_experiments(
     args = ["--experiment", "flow_view", "--dry-run", "--limit", "5", "--pieces", "ui_buttons=a"]
     assert simulate.main(args) == 1
     assert "--pieces applies only to pieces experiments" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flow,expected", [("a", "b"), ("b", "today"), ("c", "a"), (None, "today")])
+def test_map_uses_the_current_flow(flow, expected):
+    assert resolve_piece(flow, _flag("map:a=b,b=off,c=a")) == expected
+    assert resolve_piece(flow, _flag("map:c=a,a=b,b=off")) == expected
+    assert resolve_piece(flow, _flag("map:a=b,b=off,c=a", enabled=False)) == TODAY
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "map:",
+        "map:a=a,b=b",
+        "map:a=a,b=b,c=c,c=a",
+        "map:a=a,b=b,d=c",
+        "map:a=a,b=b,c=flow",
+        "map:a=a,b=b,c=",
+        "map:a=a,b=b,c=c=off",
+        "map:a=a, b=b,c=c",
+        "map:a=A,b=b,c=c",
+    ],
+)
+@pytest.mark.parametrize("flow", FLOWS)
+def test_malformed_map_follows_the_flow(value, flow):
+    assert resolve_piece(flow, _flag(value)) == flow
+
+
+@pytest.mark.parametrize("control", ["b", "c"])
+def test_stacking_run_uses_served_values_with_another_control(app_flow, personas, control):
+    flags = dry_run_flags(app_flow, {})
+    flags["ui_colours"] = DryFlag(
+        value=control, allocations={flow: 34 if flow == control else 33 for flow in FLOWS}
+    )
+
+    class ControlRound(StackingRound):
+        def _flag(self, name, identifier):
+            flag = super()._flag(name, identifier)
+            if name == "ui_colours" and flag.value == control:
+                # The SDK can serve the control without variant metadata.
+                return Flag(
+                    enabled=True,
+                    value=control,
+                    feature_id=1,
+                    feature_name=name,
+                    experiment=flag.experiment,
+                )
+            return flag
+
+    client = ControlRound(flags)
+    panel = generate_panel(personas, n=100, prefix="swap", seed=3)
+    for identifier, persona in panel.items():
+        served = client.get_identity_flags(identifier=identifier, traits=persona.traits()).get_flag(
+            "ui_colours"
+        )
+        visitor = read_visitor(client, identifier, persona.traits())
+        assert visitor.exposed
+        assert visitor.pieces["colours"] == served.value
+    client.events.clear()
+    summary = run_pieces(
+        client, app_flow, reviewers=panel, model_name="hypothesis", rate=None, seed=5
+    )
+    assert sum(stats.visitors for stats in summary.values()) == len(panel)
+    assert len([event for event, _, _ in client.events if event == "$flag_exposure"]) == len(panel)
+    assert client.closed
+
+
+def test_summary_prints_the_configured_control(app_flow, capsys):
+    from dataclasses import replace
+
+    experiment = replace(app_flow, control="b")
+    summary = run_pieces(
+        DryRunPiecesClient(dry_run_flags(experiment, {})),
+        experiment,
+        reviewers={},
+        model_name="hypothesis",
+        rate=None,
+        seed=5,
+    )
+    simulate._print_pieces_summary(summary, "hypothesis", True, experiment, None)
+    assert "Experiment flag app_flow (control b)." in capsys.readouterr().out

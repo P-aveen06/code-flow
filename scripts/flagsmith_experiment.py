@@ -184,7 +184,7 @@ def experiment_state(experiment: Record) -> str:
 
 def variant_options(feature: Record, definition: ExperimentDefinition) -> dict[str, Record]:
     options = {option["string_value"]: option for option in feature["multivariate_options"]}
-    # A ui_* switch also has an option for its control value (a), which gets 0% in a split.
+    # A ui_* switch also has an option for its control value, which gets 0% in a split.
     extra = options.keys() - definition.treatments.keys()
     if (
         feature["type"] != "MULTIVARIATE"
@@ -541,8 +541,17 @@ def run(
     experiment_flag: str = "flow_view",
     wait_seconds: int = 0,
     round_label: str | None = None,
+    control: str | None = None,
 ) -> None:
     definition = EXPERIMENTS[experiment_flag]
+    if control is not None:
+        if experiment_flag not in UI_SWITCH_NAMES or control not in ("a", "b", "c"):
+            raise SetupError("--control accepts a, b or c and is valid only for ui_* experiments.")
+        definition = replace(
+            definition,
+            control=control,
+            treatments={flow: 33 for flow in ("a", "b", "c") if flow != control},
+        )
     if round_label:
         # Each app_flow round is its own experiment on the same flag, named after the round.
         definition = replace(definition, name=f"{definition.name} [{round_label}]")
@@ -624,6 +633,9 @@ def main() -> int:
         metavar="LABEL",
         help="Name a repeat experiment on the same flag, such as 'round 2' (app_flow rounds).",
     )
+    parser.add_argument(
+        "--control", choices=("a", "b", "c"), help="Control for ui_* experiments (default a)."
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
         ("create", "Create the metrics and start the experiment."),
@@ -638,6 +650,7 @@ def main() -> int:
         subcommand.add_argument(
             "--round", dest="round_label", metavar="LABEL", default=argparse.SUPPRESS
         )
+        subcommand.add_argument("--control", choices=("a", "b", "c"), default=argparse.SUPPRESS)
         if name == "rollout":
             subcommand.add_argument("--variant", required=True)
         if name == "refresh":
@@ -645,6 +658,8 @@ def main() -> int:
                 "--wait", type=int, default=0, metavar="SECONDS", help="Wait for refreshed results."
             )
     args = parser.parse_args()
+    if args.control is not None and args.experiment not in UI_SWITCH_NAMES:
+        parser.error("--control is valid only for ui_* experiments.")
     wait_seconds = getattr(args, "wait", 0)
     if wait_seconds < 0:
         parser.error("--wait must be zero or more seconds.")
@@ -676,6 +691,7 @@ def main() -> int:
         options = {
             "environment_name": environment,
             "experiment_flag": args.experiment,
+            "control": args.control,
             "wait_seconds": wait_seconds,
             "round_label": (args.round_label or "").strip() or None,
         }

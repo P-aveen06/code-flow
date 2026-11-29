@@ -49,11 +49,28 @@ export function resolveFlow(
   return appFlowFlag?.enabled ? parseFlow(appFlowFlag.value) : null;
 }
 
-/** One piece. With app_flow off every piece is today's. A missing ui flag follows the flow. */
+/**
+ * One piece, with identical map rules to simulator/pieces.py resolve_piece.
+ * Maps require a, b and c exactly once, values a/b/c/off, and no whitespace.
+ * A malformed map follows the flow; off maps to today's UI.
+ */
 export function resolvePiece(flag: IFlagsmithFeature | undefined, flow: Flow | null): Piece {
   if (flow === null) return "today";
   if (!flag) return flow;
   if (!flag.enabled) return "today";
+  if (typeof flag.value === "string" && flag.value.startsWith("map:")) {
+    const mapping = new Map<Flow, Flow | "off">();
+    for (const entry of flag.value.slice(4).split(",")) {
+      const parts = entry.split("=");
+      const key = parseFlow(parts[0]);
+      const value = parts[1] === "off" ? "off" : parseFlow(parts[1]);
+      if (parts.length !== 2 || key === null || value === null || mapping.has(key)) return flow;
+      mapping.set(key, value);
+    }
+    if (mapping.size !== FLOWS.length) return flow;
+    const value = mapping.get(flow);
+    return value === "off" ? "today" : value ?? flow;
+  }
   return parseFlow(flag.value) ?? flow;
 }
 

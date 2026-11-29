@@ -160,3 +160,72 @@ def test_production_is_refused(tmp_path, monkeypatch, capsys):
     )
     assert switches.main() == 1
     assert "Production is refused" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("control", ["a", "b", "c"])
+def test_stacking_can_use_any_control(flagsmith, control, capsys):
+    client, development = flagsmith
+    assignment = switches.parse_assignments([f"ui_buttons=split:{control}"])
+    switches.set_flags(client, "Development", assignment, dry_run=False)
+    feature, state = client.project_flag(development, "ui_buttons")
+    assert state["feature_state_value"] == control
+    assert state["enabled"] is True
+    values = switches.option_values(feature)
+    assert {
+        values[row["multivariate_feature_option"]]: row["percentage_allocation"]
+        for row in state["multivariate_feature_state_values"]
+    } == {flow: 0 if flow == control else 33 for flow in switches.FLOWS}
+    switches.show(client, "Development")
+    expected = "split" if control == "a" else f"split:{control}"
+    assert switches.describe(feature, state) == expected
+    assert expected in capsys.readouterr().out
+
+
+def test_map_replaces_a_split_and_is_shown_verbatim(flagsmith, capsys):
+    client, development = flagsmith
+    switches.set_flags(client, "Development", {"ui_buttons": "split"}, dry_run=False)
+    setting = "map:a=a,b=off,c=c"
+    assignments = switches.parse_assignments([f"ui_buttons={setting}"])
+    switches.set_flags(client, "Development", assignments, dry_run=False)
+    feature, state = client.project_flag(development, "ui_buttons")
+    assert state["enabled"] is True
+    assert state["feature_state_value"] == setting
+    assert all(
+        row["percentage_allocation"] == 0 for row in state["multivariate_feature_state_values"]
+    )
+    switches.show(client, "Development")
+    assert setting in capsys.readouterr().out
+    assert switches.describe(feature, state) == setting
+
+
+def test_map_entries_are_stored_in_flow_order():
+    assert switches.parse_assignments(["ui_buttons=map:c=off,b=a,a=c"]) == {
+        "ui_buttons": "map:a=c,b=a,c=off"
+    }
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "map:",
+        "map:a=a,b=b",
+        "map:a=a,b=b,c=c,c=a",
+        "map:a=a,b=b,d=c",
+        "map:a=a,b=b,c=flow",
+        "map:a=a,b=b,c=",
+        "map:a=a,b=b,c=c=off",
+        "map:a=a, b=b,c=c",
+        "map:a=A,b=b,c=c",
+    ],
+)
+def test_invalid_maps_are_refused(setting):
+    with pytest.raises(switches.SetupError, match="Use map:"):
+        switches.parse_assignments([f"ui_buttons={setting}"])
+
+
+@pytest.mark.parametrize(
+    "entry", ["app_flow=split:b", "app_flow=map:a=a,b=b,c=c", "ui_buttons=split:d"]
+)
+def test_new_settings_remain_ui_only_and_known(entry):
+    with pytest.raises(switches.SetupError, match="takes one of"):
+        switches.parse_assignments([entry])
