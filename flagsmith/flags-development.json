@@ -1,0 +1,451 @@
+[
+  {
+    "name": "flow_view",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "side_by_side",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 33,
+        "default_percentage_allocation": 0,
+        "value": "overlay",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 33,
+        "default_percentage_allocation": 0,
+        "value": "overlay_summary",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "flow_direction",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "horizontal",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 50,
+        "default_percentage_allocation": 0,
+        "value": "vertical",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "github_signin",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "url_import",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 50,
+        "default_percentage_allocation": 0,
+        "value": "github_signin",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "branch_commit_count",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": 20,
+    "type": "int",
+    "enabled": true,
+    "multivariate": []
+  },
+  {
+    "name": "flagsmith_mode",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": null,
+    "type": "unicode",
+    "enabled": false,
+    "multivariate": []
+  },
+  {
+    "name": "ai_summary",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": null,
+    "type": "unicode",
+    "enabled": false,
+    "multivariate": []
+  },
+  {
+    "name": "live_flag_panel",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": null,
+    "type": "unicode",
+    "enabled": false,
+    "multivariate": []
+  },
+  {
+    "name": "variant_preview",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": null,
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": []
+  },
+  {
+    "name": "app_flow",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "a",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 33,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 33,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_font_family",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_font_weight",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_line_spacing",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_buttons",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_colours",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_landing_layout",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_signin_layout",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_repos_layout",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_repo_details_layout",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_flow_view_layout",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  },
+  {
+    "name": "ui_branch_switch",
+    "default_enabled": false,
+    "is_server_key_only": false,
+    "initial_value": null,
+    "value": "flow",
+    "type": "unicode",
+    "enabled": true,
+    "multivariate": [
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "a",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "b",
+        "type": "unicode"
+      },
+      {
+        "percentage_allocation": 0,
+        "default_percentage_allocation": 0,
+        "value": "c",
+        "type": "unicode"
+      }
+    ]
+  }
+]

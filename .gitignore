@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# GitHub App private keys (GITHUB_APP_PRIVATE_KEY_PATH)
+*.pem
 
 # Python
 __pycache__/
@@ -17,7 +19,6 @@ dist/
 
 # code-flow output and demo repos
 data/
-examples/shop-demo/
 examples/flagsmith/
 
 # OS / editors
