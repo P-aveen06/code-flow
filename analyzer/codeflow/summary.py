@@ -85,7 +85,13 @@ def summarize(base: Graph, head: Graph, diff: GraphDiff) -> str:
     suffix = f"; {counts}" if counts else ""
     names = [" ".join(name.splitlines()) for name in names]
     name_budget = 160 - len(suffix) - len(template.format(*["``"] * len(names)))
-    if sum(map(len, names)) > name_budget:
-        limit = name_budget // len(names)
-        names = [name if len(name) <= limit else f"{name[: limit - 1]}…" for name in names]
+    names = _shorten_names(names, name_budget)
     return template.format(*(f"`{name}`" for name in names)) + suffix
+
+
+def _shorten_names(names: list[str], budget: int) -> list[str]:
+    """Trim each name evenly so all of them fit in the budget."""
+    if sum(map(len, names)) <= budget:
+        return names
+    limit = budget // len(names)
+    return [name if len(name) <= limit else f"{name[: limit - 1]}…" for name in names]
