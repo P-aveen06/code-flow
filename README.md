@@ -28,10 +28,10 @@ Built for the WeMakeDevs × Flagsmith Toggle Wars hackathon, Track 01
 - **Flags run the app.** `variant_preview` lets the team preview any variant,
   `branch_commit_count` sets how many commits a branch import analyzes, and
   each `ui_*` switch can be turned off to fall back to the earlier UI.
-- **Self-hosted, at simulation scale.** The experiments sent about 128,500
-  simulated reviewers through Flagsmith and made over 330,000 flag requests,
-  more than six times the 50,000 requests a month of Flagsmith Cloud's Free
-  plan. So we run Flagsmith 2.295.2 ourselves in Docker, with Experimentation
+- **Self-hosted, at simulation scale.** The experiments sent about 400,000
+  simulated reviewers through Flagsmith and made over 1.2 million flag
+  requests, about 25 times the 50,000 requests a month of Flagsmith Cloud's
+  Free plan. So we run Flagsmith 2.295.2 ourselves in Docker, with Experimentation
   turned on. The count per run is in
   [docs/experiment-results.md](docs/experiment-results.md#scale-why-flagsmith-is-self-hosted).
 - **Without Flagsmith,** code-flow falls back to the earlier UI with fixed
@@ -95,11 +95,18 @@ narrow result with a larger sample before rolling it out.
   <img alt="Lift against control for every comparison against reviewers per variant on a log scale: intervals are wide at a few hundred reviewers per variant and narrow at thousands, and Canvas's flow view moves from an early +28% at 1,000 reviewers to -6% in the larger confirmation round" src="docs/charts/sample-size.png">
 </picture>
 
-**Swap stacking, running now.** Three lanes run in parallel, each in its own
-Flagsmith environment and each starting from one whole flow. Every round tries
-the other two flows' version of one piece, and a swap stays only when Flagsmith
-is at least 95% sure it beats the lane's own piece. The three mixed flows then
-meet in a face-off.
+4. **Swap stacking, three lanes in parallel, 10,000 reviewers per round.** Each
+   lane starts from one whole flow and, piece by piece, tries the other two
+   flows' version of that piece inside it. A swap stays only when Flagsmith is
+   at least 95% sure it beats the lane's own piece. Each lane is its own
+   Flagsmith environment (Development, plus copies for Workbench and Canvas),
+   so the three ran at the same time without mixing reviewers, in about half
+   the time. Guided's flow view won in every lane, and Workbench's sign-in won
+   in two. No colour, font or button swap reached 95%.
+5. **Face-off of the three mixed flows.** At 10,000 reviewers the Canvas mix led
+   Guided's (37.9% against 35.7%) at 96.3%, just past the bar. Following our own
+   lesson, we confirmed it with 30,000: the two finish level (37.0% and 36.9%),
+   and Guided's mix is ahead on understanding the diff and on dead clicks.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-lanes-dark.png">
@@ -111,7 +118,7 @@ meet in a face-off.
   <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
 </picture>
 
-**Flow A (Guided) is the pick**, and it is pinned in Development.
+**The pick is Guided with Workbench's sign-in screen**, and it is pinned in Development.
 [Full results, every round](docs/experiment-results.md#app_flow-experiment-which-whole-app-helps-reviewers-finish-simulated-reviewers) · [How the rounds run](docs/APP_FLOW_BUILD.md)
 
 | A Guided | B Workbench | C Canvas |
