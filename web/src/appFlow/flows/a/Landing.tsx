@@ -18,6 +18,7 @@ import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import type { UrlImportJob } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Callout, Chip, Header, Icon } from "./kit";
 import type { IconName } from "./kit";
 import "./entry.css";
@@ -381,6 +382,7 @@ export function LandingA() {
             <Button variant="secondary" to={demoPath}>
               Open the Flagsmith demo <Icon name="arrow-right" size={16} />
             </Button>
+            <SkillDownloadLink className="btn btn--secondary" />
           </div>
           <details
             id="public-url-form"

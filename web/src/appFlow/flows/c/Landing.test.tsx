@@ -127,6 +127,9 @@ describe("LandingC", () => {
     expect(useLandingJourney).toHaveBeenCalledTimes(1);
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit");
     expect(control("Sign in with GitHub")).not.toBeNull();
+    const downloadLink = [...container.querySelectorAll(".fc-landing__actions a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""));
+    expect(downloadLink?.getAttribute("href")).toBe("/downloads/mvp-fit-check.zip");
   });
 
   it("the sign-in button calls useSignIn().start()", async () => {

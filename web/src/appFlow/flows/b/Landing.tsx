@@ -15,6 +15,7 @@ import { repoPath } from "../../../router";
 import type { Me, Repo, RepoStatus } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { Button } from "../../ui/Button";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Header, Icon, Panel, Table, TableRow } from "./kit";
 import { GitHubBody, LandingSharedContext, PublicUrlForm } from "./SignIn";
 import type { Account, LandingShared, UrlImport } from "./SignIn";
@@ -62,6 +63,7 @@ export function LandingB() {
               <Button to={`${repoPath("Flagsmith__flagsmith")}?commit=${DEMO_COMMIT_PREFIX}`}>
                 <Icon name="flow" />Open the Flagsmith demo<Icon name="arrow-right" />
               </Button>
+              <SkillDownloadLink className="btn btn--secondary" />
             </div>
             <ProductPicture />
           </div>
