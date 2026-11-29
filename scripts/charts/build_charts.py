@@ -1,0 +1,926 @@
+"""Render the experiment ladder, round ranks and sample-size evidence in both themes."""
+
+import argparse
+import math
+import os
+import tempfile
+from dataclasses import dataclass
+from itertools import combinations, pairwise
+from pathlib import Path
+
+# Keep plotting caches writable in restricted development environments.
+os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "code-flow-matplotlib"))
+os.environ.setdefault("XDG_CACHE_HOME", str(Path(tempfile.gettempdir()) / "code-flow-cache"))
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from chart_data import Point, bump_data, clear_flags, dodge, interval_points, load_data, ranks
+from matplotlib import font_manager
+from matplotlib.axes import Axes
+from matplotlib.backend_bases import RendererBase
+from matplotlib.colors import to_rgb
+from matplotlib.figure import Figure
+from matplotlib.font_manager import FontProperties
+from matplotlib.lines import Line2D
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch
+from matplotlib.path import Path as PlotPath
+from matplotlib.text import Text
+from matplotlib.ticker import FixedLocator, FuncFormatter
+from matplotlib.transforms import Bbox
+
+
+@dataclass
+class Canvas:
+    """Figure, design-coordinate axes, theme colors and bundled fonts."""
+
+    fig: Figure
+    ax: Axes
+    colors: dict[str, str]
+    fonts: dict[str, FontProperties]
+
+    def text(
+        self,
+        x: float,
+        y: float,
+        label: str,
+        size: float = 19,
+        weight: str = "Regular",
+        color: str = "text",
+        width: float | None = None,
+        wrap: bool = False,
+        minimum: float | None = None,
+        balanced: bool = False,
+        **kwargs,
+    ) -> Text:
+        artist = self.ax.text(
+            x,
+            y,
+            label,
+            fontsize=size * 0.72,
+            fontproperties=self.fonts[weight],
+            color=self.colors.get(color, color),
+            zorder=4,
+            **{"va": "baseline", **kwargs},
+        )
+        renderer = self.fig.canvas.get_renderer()
+        if width and balanced:
+            artist.set_text(balanced_lines(artist, label, width, renderer))
+        elif width and wrap:
+            lines = []
+            for paragraph in label.split("\n"):
+                line = ""
+                for word in paragraph.split():
+                    candidate = f"{line} {word}".strip()
+                    artist.set_text(candidate)
+                    if artist.get_window_extent(renderer).width > width * 2 and line:
+                        lines.append(line)
+                        line = word
+                    else:
+                        line = candidate
+                lines.append(line)
+            artist.set_text("\n".join(lines))
+        if width:
+            while artist.get_window_extent(renderer).width > width * 2:
+                size -= 0.25
+                if minimum is not None and size < minimum:
+                    break
+                artist.set_fontsize(size * 0.72)
+        if "\n" in artist.get_text() and artist.get_va() == "baseline":
+            artist.set_va("top")
+            artist.set_y(y - size * 0.8)
+        return artist
+
+    def line(
+        self, xs: list, ys: list, color: str = "grid", width: float = 1, **kwargs
+    ) -> list[Line2D]:
+        return self.ax.plot(
+            xs,
+            ys,
+            color=self.colors.get(color, color),
+            lw=width * 0.72,
+            solid_capstyle="round",
+            zorder=0.5,
+            **kwargs,
+        )
+
+    def circle(self, x: float, y: float, radius: float, fill: str, **kwargs) -> Circle:
+        patch = Circle((x, y), radius, facecolor=fill, zorder=3, **kwargs)
+        self.ax.add_patch(patch)
+        return patch
+
+    def panel(
+        self,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        fill: str,
+        radius: float = 4,
+        **kwargs,
+    ) -> None:
+        patch = FancyBboxPatch(
+            (x, y),
+            width,
+            height,
+            boxstyle=f"round,pad=0,rounding_size={radius}",
+            facecolor=fill,
+            zorder=3,
+            **kwargs,
+        )
+        self.ax.add_patch(patch)
+
+
+def balanced_lines(artist: Text, label: str, width: float, renderer: RendererBase) -> str:
+    """Prefer punctuation breaks, then balance the fewest fitting lines."""
+    words = label.split()
+    widths = {}
+    for start in range(len(words)):
+        for end in range(start + 1, len(words) + 1):
+            artist.set_text(" ".join(words[start:end]))
+            widths[start, end] = artist.get_window_extent(renderer).width / 2
+    for count in range(1, len(words) + 1):
+        best, best_score = None, (math.inf, math.inf)
+        for breaks in combinations(range(1, len(words)), count - 1):
+            ends = (0, *breaks, len(words))
+            lengths = [widths[a, b] for a, b in pairwise(ends)]
+            if max(lengths) > width:
+                continue
+            mean = sum(lengths) / count
+            punctuation = sum(words[index - 1].endswith((":", ",")) for index in breaks)
+            score = (-punctuation, sum((length - mean) ** 2 for length in lengths))
+            if score < best_score:
+                best_score = score
+                best = "\n".join(" ".join(words[a:b]) for a, b in pairwise(ends))
+        if best is not None:
+            return best
+    return label
+
+
+def make_canvas(theme: str, fonts: dict[str, FontProperties]) -> Canvas:
+    tokens = ["bg", "text", "muted", "grid", "band", "flow_a", "flow_b", "flow_c", "neutral"]
+    palette = (
+        "#FFFFFF #17151F #5A5670 #E6E3F0 #F3F2F8 #5B3DF5 #E8590C #0E9F8A #8E8AA3"
+        if theme == "light"
+        else "#131218 #EDEBF5 #A29EB6 #2B2935 #1E1C27 #8B78FF #E2621F #14AE97 #6F6A85"
+    )
+    colors = dict(zip(tokens, palette.split()))
+    fig = plt.figure(figsize=(19.2, 10.8), dpi=200, facecolor=colors["bg"])
+    ax = fig.add_axes((0, 0, 1, 1), xlim=(0, 1920), ylim=(1080, 0))
+    ax.axis("off")
+    ax.set_zorder(2)
+    return Canvas(fig, ax, colors, fonts)
+
+
+def frame(c: Canvas, title: str, subtitle: str) -> None:
+    c.text(64, 84, title, 46, "Display")
+    c.text(64, 124, subtitle, 22, color="muted", width=1536, minimum=20)
+    c.text(1856, 84, "code-flow × Flagsmith", 20, "Medium", "muted", ha="right")
+
+
+def footers(c: Canvas, lines: list[str], ys: list[int]) -> None:
+    for line, y in zip(lines, ys):
+        c.text(64, y, line, 17, color="muted", width=1792)
+
+
+def ladder_chain(c: Canvas, rows: list[dict], height: float) -> list[float]:
+    """Connect the app-flow stages with dots and downward arrows."""
+    centres = [
+        206 + (i + 0.5) * height for i, row in enumerate(rows) if row["family"] == "app_flow"
+    ]
+    c.line([146, 146], [centres[0], centres[-1]], "flow_a", 2)
+    for index, y in enumerate(centres):
+        c.circle(146, y, 6, c.colors["bg"])
+        c.circle(146, y, 4, c.colors["flow_a"])
+        if index:
+            middle = (centres[index - 1] + y) / 2
+            c.ax.add_patch(
+                FancyArrowPatch(
+                    (146, middle - 5),
+                    (146, middle + 5),
+                    arrowstyle="-|>",
+                    mutation_scale=7,
+                    color=c.colors["flow_a"],
+                )
+            )
+
+    return centres
+
+
+def ladder_result(c: Canvas, row: dict, centre: float, maximum: int) -> None:
+    """Draw a reviewer bar or an upcoming-stage outline."""
+    if row["status"] == "done":
+        length = max(4, row["reviewers"] / maximum * 480)
+        fill = c.colors["flow_a" if row["family"] == "app_flow" else "neutral"]
+        c.panel(780, centre - 12, length, 24, fill, linewidth=0)
+        c.ax.add_patch(
+            plt.Rectangle((780, centre - 12), min(4, length), 24, facecolor=fill, linewidth=0)
+        )
+        c.text(
+            790 + length,
+            centre,
+            f"{row['reviewers']:,}" + row.get("reviewers_note", ""),
+            20,
+            "SemiBold",
+            va="center",
+        )
+        c.text(1360, centre, row["outcome"], 19, width=496, wrap=True, va="center")
+    else:
+        c.panel(
+            780, centre - 12, 150, 24, "none", edgecolor=c.colors["muted"], linewidth=1.5 * 0.72
+        )
+        c.text(
+            855,
+            centre,
+            "Running now" if row["status"] == "running" else "Next",
+            17,
+            "Medium",
+            "muted",
+            ha="center",
+            va="center",
+        )
+        c.text(1360, centre, "Results land here", 19, color="muted", va="center")
+
+
+def ladder_row(
+    c: Canvas, row: dict, centre: float, height: float, maximum: int, first: bool
+) -> None:
+    """Draw one stage, its row divider and result."""
+    c.line([64, 1856], [centre + height / 2] * 2)
+    c.text(64, centre, row["date"], 18, "Medium", "muted", va="center")
+    if first:
+        c.text(64, centre + 27, "app_flow", 15, "SemiBold", "muted")
+    c.text(170, centre - 4, row["name"], 23, "SemiBold", width=580)
+    c.text(170, centre + 20, row["question"], 18, color="muted", width=580)
+    ladder_result(c, row, centre, maximum)
+
+
+def ladder_footer(c: Canvas, data: dict) -> None:
+    """Draw reviewer totals and the fixed ladder footnotes."""
+    totals = data["totals"]
+    multiple = totals["flag_requests_floor"] // totals["cloud_free_requests_per_month"]
+    c.text(
+        64,
+        1000,
+        f"{totals['reviewers']:,} simulated reviewers · "
+        f"{totals['flag_requests_floor']:,}+ flag requests · more than {multiple}× the "
+        f"{totals['cloud_free_requests_per_month']:,} requests a month on Flagsmith Cloud "
+        "Free, so Flagsmith runs self-hosted in Docker",
+        22,
+        "SemiBold",
+        width=1792,
+    )
+    lines = [
+        (
+            "Simulated reviewers: behaviour comes from the simulator's assumptions, so these "
+            "runs test the method and Flagsmith's analysis, not real users."
+        )
+    ]
+    if any(row.get("reviewers_note") for row in data["ladder"]):
+        lines.append("*" + data["seed_caveat"])
+    footers(c, lines, [1030, 1054])
+
+
+def ladder(c: Canvas, data: dict) -> None:
+    """Draw the stage ladder from reviewer counts and outcomes."""
+    frame(
+        c,
+        "Every experiment, and what it led to",
+        "Simulated reviewers sent through our self-hosted Flagsmith, 26–29 Nov 2026. "
+        "Each stage's result decided the next one.",
+    )
+    for x, label in [(170, "Stage"), (780, "Simulated reviewers"), (1360, "Result")]:
+        c.text(x, 188, label, 17, "SemiBold", "muted")
+    rows = data["ladder"]
+    height = (930 - 206) / len(rows)
+    maximum = max(row["reviewers"] or 0 for row in rows)
+    centres = ladder_chain(c, rows, height)
+    for index, row in enumerate(rows):
+        centre = 206 + (index + 0.5) * height
+        ladder_row(c, row, centre, height, maximum, centre == centres[0])
+    ladder_footer(c, data)
+
+
+def blend(color: str, bg: str) -> tuple:
+    return tuple(0.18 * a + 0.82 * b for a, b in zip(to_rgb(color), to_rgb(bg)))
+
+
+def legend(c: Canvas, entries: list[tuple[str, str]], interval: bool = False) -> None:
+    x = 64
+    for token, label in entries:
+        c.circle(x + 9, 169, 9, c.colors[token])
+        artist = c.text(x + 28, 176, label, 22, "Medium")
+        x += 28 + artist.get_window_extent(c.fig.canvas.get_renderer()).width / 2 + 36
+    x += 20
+    for solid, label in [
+        (True, "Interval clears zero" if interval else "Clear gap to A (≥ 95%)"),
+        (False, "Too close to call"),
+    ]:
+        c.circle(
+            x + 11,
+            169,
+            8 if interval else 11,
+            (
+                c.colors["muted"]
+                if solid
+                else c.colors["bg"]
+                if interval
+                else blend(c.colors["muted"], c.colors["bg"])
+            ),
+            edgecolor=c.colors["muted"],
+            linewidth=0.72,
+        )
+        if not interval:
+            c.text(
+                x + 11,
+                169,
+                "1",
+                14,
+                "Bold",
+                ha="center",
+                va="center",
+                color="white" if solid else "text",
+            )
+        artist = c.text(x + 30, 176, label, 20, color="muted")
+        x += 30 + artist.get_window_extent(c.fig.canvas.get_renderer()).width / 2 + 36
+
+
+def bump_headers(c: Canvas, groups: list[dict], columns: list[dict], xs: list[float]) -> None:
+    for group in groups:
+        positions = [x for x, col in zip(xs, columns) if col["group"] == group["id"]]
+        left, right = min(positions) - 22, max(positions) + 22
+        width = right - left + (120 if len(positions) == 1 else 0)
+        label = c.text(
+            (left + right) / 2,
+            248,
+            group["label"],
+            21,
+            "SemiBold",
+            ha="center",
+            width=width,
+            wrap=True,
+        )
+        extra = label.get_text().count("\n") * 24
+        c.text((left + right) / 2, 274 + extra, group["sample"], 19, color="muted", ha="center")
+        c.line([left, right], [288 + extra] * 2, width=2)
+    # Labels on alternating baselines must also fit alongside same-tier neighbours.
+    for index, (x, column) in enumerate(zip(xs, columns)):
+        c.text(
+            x, 326 + 24 * (index % 2), column["label"], 17, color="muted", ha="center", width=118
+        )
+
+
+def padded_box(box: Bbox, gap: float) -> Bbox:
+    """Expand a display-coordinate rectangle by a design-pixel clearance."""
+    return Bbox.from_extents(box.x0 - gap * 2, box.y0 - gap * 2, box.x1 + gap * 2, box.y1 + gap * 2)
+
+
+def callout_leader(c: Canvas, x: float, artist: Text) -> Bbox:
+    """Return the measured display bounds of a callout's vertical leader."""
+    top = c.ax.transData.transform((x, 730))
+    bottom = c.ax.transData.transform((x, artist.get_position()[1] - 22))
+    return Bbox.from_extents(top[0], bottom[1], top[0], top[1])
+
+
+def bump_callouts(c: Canvas, data: dict, columns: list[dict], xs: list[float]) -> None:
+    """Place balanced callouts with measured text and leader clearances."""
+    placed = []
+    renderer = c.fig.canvas.get_renderer()
+    for x, column in zip(xs, columns):
+        key = column.get("callout")
+        if not key or key == "stacking_kept":
+            continue
+        artist = c.text(
+            x - 10, 790, data["bump"]["callouts"][key], 19, "Medium", width=300, balanced=True
+        )
+        if artist.get_window_extent(renderer).x1 / 2 > 1600:
+            artist.set_ha("right")
+            artist.set_x(x + 10)
+        for tier in range(4):
+            box = artist.get_window_extent(renderer)
+            leader = callout_leader(c, x, artist)
+            collision = any(
+                padded_box(other, 24).overlaps(box)
+                or padded_box(other, 24).overlaps(leader)
+                or padded_box(other_leader, 24).overlaps(box)
+                for other, other_leader in placed
+            )
+            if not collision:
+                break
+            artist.set_y(artist.get_position()[1] + 80)
+        else:
+            raise ValueError("Callouts cannot fit with 24 design pixels of clearance")
+        placed.append((box, leader))
+        c.line([x, x], [730, artist.get_position()[1] - 22], "muted", 1.5)
+
+
+def outcome_panel(c: Canvas, data: dict) -> None:
+    outcome = data["bump"]["outcome"]
+    c.panel(1640, 396, 226, 348, c.colors["band"], 12, linewidth=0)
+    c.circle(1753, 450, 30, c.colors[f"flow_{outcome['flow']}"])
+    c.text(
+        1753,
+        450,
+        data["flows"][outcome["flow"]]["letter"],
+        26,
+        "Bold",
+        color="white",
+        va="center",
+        ha="center",
+    )
+    c.text(1753, 511, outcome["title"], 24, "SemiBold", ha="center", width=206)
+    for i, line in enumerate(outcome["lines"]):
+        c.text(1753, 544 + i * 25, line, 19, color="muted", ha="center", width=206)
+    c.text(
+        1650,
+        617,
+        data["bump"]["callouts"]["stacking_kept"],
+        17,
+        color="muted",
+        width=206,
+        balanced=True,
+    )
+
+
+def bump_lines(
+    c: Canvas, data: dict, flow: str, color: str, xs: list, ys: list, clears: list
+) -> None:
+    """Draw the starting flow label and smooth rank connections."""
+    c.text(
+        236,
+        ys[0],
+        f"{data['flows'][flow]['letter']} {data['flows'][flow]['name']}",
+        24,
+        "SemiBold",
+        ha="right",
+        va="center",
+    )
+    for i in range(1, len(xs)):
+        middle = (xs[i - 1] + xs[i]) / 2
+        path = PlotPath(
+            [(xs[i - 1], ys[i - 1]), (middle, ys[i - 1]), (middle, ys[i]), (xs[i], ys[i])],
+            [PlotPath.MOVETO] + [PlotPath.CURVE4] * 3,
+        )
+        c.ax.add_patch(
+            PathPatch(
+                path,
+                facecolor="none",
+                edgecolor=color,
+                lw=4 * 0.72,
+                capstyle="round",
+                zorder=2,
+                alpha=1 if clears[i - 1][flow] and clears[i][flow] else 0.4,
+            )
+        )
+
+
+def bump_nodes(
+    c: Canvas, flow: str, color: str, xs: list, ys: list, positions: list, clears: list
+) -> None:
+    """Draw solid or faded numbered nodes over rank connections."""
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        c.circle(x, y, 25, c.colors["bg"])
+        clear = clears[i][flow]
+        c.circle(
+            x,
+            y,
+            21,
+            color if clear else blend(color, c.colors["bg"]),
+            edgecolor=color,
+            linewidth=0 if clear else 2.5 * 0.72,
+        )
+        number = c.text(
+            x,
+            y,
+            str(positions[i][flow]),
+            20,
+            "Bold" if clear else "SemiBold",
+            va="center",
+            ha="center",
+        )
+        if clear:
+            number.set_color("white")
+
+
+def bump_footer(c: Canvas, data: dict) -> None:
+    """Draw the fixed bump-chart methodology footnotes."""
+    footers(
+        c,
+        [
+            (
+                "Simulated reviewers: behaviour comes from simulator/experiments/app_flow.yaml, "
+                "so these runs test the method and Flagsmith's analysis, not real users."
+            ),
+            (
+                "Ranks follow Flagsmith's Journey completed rate in each round; a faded node "
+                "means its gap to A did not reach 95%."
+            ),
+            "*" + data["seed_caveat"],
+        ],
+        [1000, 1026, 1052],
+    )
+
+
+def bump(c: Canvas, data: dict) -> None:
+    """Draw flow ranks, callouts and the chosen outcome."""
+    frame(
+        c,
+        "Where each flow ranked, round by round",
+        "Rank on Journey completed: understood the diff, then reached a second branch's "
+        "flow view. Rates from Flagsmith Experimentation.",
+    )
+    legend(
+        c,
+        [
+            (f"flow_{key}", f"{flow['letter']} {flow['name']}")
+            for key, flow in data["flows"].items()
+        ],
+    )
+    groups, columns = bump_data(data)
+    pitch = (1590 - 280 - 20 * (len(groups) - 1)) / (len(columns) - 1)
+    xs, gaps = [], 0
+    for i, column in enumerate(columns):
+        if i and column["group"] != columns[i - 1]["group"]:
+            gaps += 20
+        xs.append(280 + i * pitch + gaps)
+    bump_headers(c, groups, columns, xs)
+    positions = [ranks(column) for column in columns]
+    clears = [clear_flags(column, data["bump"]["clear_threshold"]) for column in columns]
+    for rank in range(1, 4):
+        c.line([250, 1620], [440 + (rank - 1) * 130] * 2)
+    for flow in "cba":
+        color = c.colors[f"flow_{flow}"]
+        ys = [440 + (rank[flow] - 1) * 130 for rank in positions]
+        bump_lines(c, data, flow, color, xs, ys, clears)
+        bump_nodes(c, flow, color, xs, ys, positions, clears)
+    bump_callouts(c, data, columns, xs)
+    outcome_panel(c, data)
+    bump_footer(c, data)
+
+
+def noise_band(c: Canvas, ax: Axes, data: dict) -> None:
+    """Draw the noise envelope and its label below zero at the wide left end."""
+    p = data["intervals"]["noise_band_base_rate"] / 100
+    ns = [math.exp(math.log(60) + i / 199 * math.log(25000 / 60)) for i in range(200)]
+    hs = [1.96 * math.sqrt(2 * p * (1 - p) / n) / p * 100 for n in ns]
+    ax.fill_between(ns, [-h for h in hs], hs, color=c.colors["band"])
+    for sign in (-1, 1):
+        ax.plot(ns, [sign * h for h in hs], color=c.colors["muted"], lw=2 * 0.72, linestyle=":")
+    ax.text(
+        90,
+        -22,
+        "Too close to call\nat 95%",
+        ha="center",
+        va="center",
+        fontproperties=c.fonts["Medium"],
+        fontsize=18 * 0.72,
+        color=c.colors["muted"],
+    )
+    ax.annotate(
+        f"({p * 100:g}% base rate)",
+        (90, -22),
+        xytext=(0, -30),
+        textcoords="offset points",
+        ha="center",
+        fontsize=15 * 0.72,
+        fontproperties=c.fonts["Regular"],
+        color=c.colors["muted"],
+    )
+
+
+def interval_axes(c: Canvas, data: dict) -> Axes:
+    ax = c.fig.add_axes((150 / 1920, 180 / 1080, 1490 / 1920, 680 / 1080), facecolor=c.colors["bg"])
+    ax.set(xscale="log", xlim=(60, 25000), ylim=(-50, 80))
+    ax.xaxis.set_major_locator(FixedLocator([100, 300, 1000, 3000, 10000]))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
+    ax.xaxis.set_minor_locator(FixedLocator([]))
+    ax.yaxis.set_major_locator(FixedLocator(list(range(-40, 81, 20))))
+    ax.yaxis.set_major_formatter(
+        FuncFormatter(lambda v, _: "0%" if v == 0 else f"{'+' if v > 0 else '−'}{abs(v):.0f}%")
+    )
+    ax.tick_params(colors=c.colors["muted"], labelsize=20 * 0.72, length=0, pad=10)
+    for label in ax.get_xticklabels() + ax.get_yticklabels():
+        label.set_fontproperties(c.fonts["Regular"])
+        label.set_fontsize(20 * 0.72)
+    for side, spine in ax.spines.items():
+        spine.set_visible(side in ("left", "bottom"))
+        spine.set_color(c.colors["grid"])
+        spine.set_linewidth(0.72)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color=c.colors["grid"], linewidth=0.72)
+    ax.axhline(0, color=c.colors["muted"], linewidth=1.5 * 0.72)
+    for setter, label in [
+        (ax.set_xlabel, "Reviewers per variant (log scale)"),
+        (ax.set_ylabel, "Lift vs control"),
+    ]:
+        setter(
+            label,
+            fontproperties=c.fonts["Medium"],
+            fontsize=21 * 0.72,
+            color=c.colors["muted"],
+            labelpad=17,
+        )
+    ax.xaxis.labelpad = 5
+    noise_band(c, ax, data)
+    return ax
+
+
+def label_surface(c: Canvas, ax: Axes, artist: Text, base_rate: float) -> tuple[Bbox, str | None]:
+    """Measure the padded box and classify it against both band edges."""
+    renderer = c.fig.canvas.get_renderer()
+    artist.get_window_extent(renderer)
+    artist.update_bbox_position_size(renderer)
+    box = artist.get_bbox_patch().get_window_extent(renderer)
+    if not ax.bbox.contains(box.x0, box.y0) or not ax.bbox.contains(box.x1, box.y1):
+        return box, None
+    (left, low), (right, high) = ax.transData.inverted().transform(box.get_points())
+    half_widths = [
+        1.96 * math.sqrt(2 * base_rate * (1 - base_rate) / n) / base_rate * 100
+        for n in (left, right)
+    ]
+    if low >= -min(half_widths) and high <= min(half_widths):
+        return box, "band"
+    if low > max(half_widths) or high < -max(half_widths):
+        return box, "bg"
+    return box, None
+
+
+def direct_labels(
+    c: Canvas, ax: Axes, points: list[Point], occupied: list[Bbox], base_rate: float
+) -> list[Bbox]:
+    """Place earlier-experiment labels beside dots without intersecting occupied boxes."""
+    labels = []
+    for point in points:
+        if point.family != "earlier":
+            continue
+        directions = [(12, -12), (-12, -12), (0, 20), (0, -20), (12, 28), (12, -28)]
+        offsets = [(dx * scale, dy * scale) for scale in (1, 1.5, 2, 3) for dx, dy in directions]
+        for offset in offsets:
+            artist = ax.annotate(
+                point.label,
+                (point.display_x, point.interval.lift),
+                zorder=5,
+                bbox={"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 1.44},
+                xytext=offset,
+                textcoords="offset points",
+                ha="left" if offset[0] > 0 else "right" if offset[0] < 0 else "center",
+                va="center",
+                fontsize=18 * 0.72,
+                fontproperties=c.fonts["Regular"],
+                color=c.colors["text"],
+            )
+            box, surface = label_surface(c, ax, artist, base_rate)
+            if surface and not any(box.overlaps(other) for other in occupied):
+                artist.get_bbox_patch().set_facecolor(c.colors[surface])
+                occupied.append(box)
+                labels.append(box)
+                break
+            artist.remove()
+        else:
+            raise ValueError(f"No clear label position for {point.label}")
+    return labels
+
+
+def arrow_samples(arrow: FancyArrowPatch) -> list[tuple[float, float]]:
+    """Sample each rendered arrow segment densely in display coordinates."""
+    path = arrow.get_path().transformed(arrow.get_transform())
+    return [tuple(curve(i / 1000)) for curve, _ in path.iter_bezier() for i in range(1001)]
+
+
+def point_box_distance(point: tuple[float, float], box: Bbox) -> float:
+    """Measure the shortest display-coordinate distance from a point to a rectangle."""
+    x, y = point
+    return math.hypot(max(box.x0 - x, 0, x - box.x1), max(box.y0 - y, 0, y - box.y1))
+
+
+def rising_track_path(ax: Axes, a: Point, b: Point) -> PlotPath:
+    """Route a cubic upward from its source before crossing to its destination."""
+    start, end = [ax.transData.transform((p.display_x, p.interval.lift)) for p in (a, b)]
+    # Display coordinates keep the control points independent of the logarithmic x scale.
+    # Start and end ten design pixels above their dots to leave the node rings visible.
+    vertices = [
+        (start[0], start[1] + 20),
+        (start[0], start[1] + 320),
+        (end[0], start[1] + 320),
+        (end[0], end[1] + 20),
+    ]
+    return PlotPath(
+        ax.transAxes.inverted().transform(vertices), [PlotPath.MOVETO] + [PlotPath.CURVE4] * 3
+    )
+
+
+def track_arrow(
+    c: Canvas, ax: Axes, a: Point, b: Point, points: list[Point], labels: list[Bbox]
+) -> FancyArrowPatch:
+    """Draw tracks and verify the upward Canvas route clears dots and direct labels."""
+    options = (
+        {
+            "posA": (a.display_x, a.interval.lift),
+            "posB": (b.display_x, b.interval.lift),
+            "connectionstyle": "arc3,rad=-0.2",
+            "shrinkA": 10 * 0.72,
+            "shrinkB": 10 * 0.72,
+        }
+        if a.family == "earlier"
+        else {"path": rising_track_path(ax, a, b), "transform": ax.transAxes}
+    )
+    arrow = FancyArrowPatch(
+        **options, arrowstyle="-|>", mutation_scale=12, lw=2 * 0.72, color=c.colors["text"]
+    )
+    ax.add_patch(arrow)
+    if a.family != "earlier":
+        centres = [
+            ax.transData.transform((p.display_x, p.interval.lift))
+            for p in points
+            if p.id not in (a.id, b.id)
+        ]
+        samples = arrow_samples(arrow)
+        dot_gap = min(math.dist(sample, centre) for sample in samples for centre in centres)
+        label_gap = min(
+            (point_box_distance(sample, box) for sample in samples for box in labels),
+            default=math.inf,
+        )
+        if min(dot_gap, label_gap) < 12 * 2:
+            raise ValueError("Canvas track needs 12 design pixels of clearance")
+    return arrow
+
+
+def track_label(
+    c: Canvas,
+    ax: Axes,
+    track: dict,
+    index: int,
+    a: Point,
+    b: Point,
+    occupied: list[Bbox],
+    base_rate: float,
+) -> None:
+    """Place a balanced track label in open space above its arrow."""
+    x = math.sqrt(a.display_x * b.display_x)
+    y = 62 if index == 0 else 43
+    design = c.ax.transData.inverted().transform(ax.transData.transform((x, y)))
+    artist = c.text(
+        *design,
+        track["label"],
+        19,
+        "Medium",
+        width=340,
+        balanced=True,
+        ha="center",
+        va="center",
+        bbox={"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 6 * 0.72},
+    )
+    for _ in range(50):
+        box, surface = label_surface(c, ax, artist, base_rate)
+        if surface and not any(box.overlaps(other) for other in occupied):
+            artist.get_bbox_patch().set_facecolor(c.colors[surface])
+            occupied.append(box)
+            return
+        artist.set_y(artist.get_position()[1] - 15)
+    raise ValueError("No clear track label position")
+
+
+def interval_annotations(c: Canvas, ax: Axes, data: dict, points: list[Point]) -> None:
+    """Draw direct labels, routed track arrows and balanced track labels."""
+    occupied = []
+    base_rate = data["intervals"]["noise_band_base_rate"] / 100
+    for point in points:
+        px, py = ax.transData.transform((point.display_x, point.interval.lift))
+        occupied.append(Bbox.from_bounds(px - 20, py - 20, 40, 40))
+        for end in (point.interval.low, point.interval.high):
+            ex, ey = ax.transData.transform((point.display_x, end))
+            occupied.append(Bbox.from_bounds(ex - 4, ey - 4, 8, 8))
+    lookup = {point.id: point for point in points}
+    tracks = []
+    for index, track in enumerate(data["intervals"]["tracks"].values()):
+        for first, second in zip(track["points"], track["points"][1:]):
+            a, b = lookup[first], lookup[second]
+            arrow = track_arrow(c, ax, a, b, points, [])
+            occupied.extend(Bbox.from_bounds(x - 4, y - 4, 8, 8) for x, y in arrow_samples(arrow))
+            tracks.append((track, index, a, b))
+    direct_labels(c, ax, points, occupied, base_rate)
+    for track, index, a, b in tracks:
+        track_label(c, ax, track, index, a, b, occupied, base_rate)
+
+
+def draw_points(c: Canvas, ax: Axes, points: list[Point], track_ids: set[str]) -> None:
+    """Draw interval whiskers and dots with tracked points on top."""
+    for point in sorted(points, key=lambda p: p.id in track_ids):
+        color = c.colors["neutral" if point.family == "earlier" else f"flow_{point.family}"]
+        value = point.interval
+        tracked = point.id in track_ids
+        ax.plot(
+            [point.display_x] * 2,
+            [value.low, value.high],
+            color=color,
+            alpha=1 if tracked else 0.55,
+            lw=2 * 0.72,
+            solid_capstyle="round",
+        )
+        solid = value.low > 0 or value.high < 0
+        ax.plot(
+            point.display_x,
+            value.lift,
+            "o",
+            markersize=(16 if tracked else 12) * 0.72,
+            markerfacecolor=color if solid else c.colors["bg"],
+            markeredgecolor=c.colors["bg"] if solid else color,
+            markeredgewidth=(2 if solid else 2.5) * 0.72,
+        )
+        confirmation_mark(c, ax, point)
+
+
+def confirmation_mark(c: Canvas, ax: Axes, point: Point) -> None:
+    """Mark the confirmation point with its footnote symbol."""
+    if point.id.startswith("confirm:") and point.family == "c":
+        ax.annotate(
+            "*",
+            (point.display_x, point.interval.lift),
+            xytext=(10, 0),
+            textcoords="offset points",
+            color=c.colors["text"],
+            fontproperties=c.fonts["SemiBold"],
+            fontsize=20 * 0.72,
+        )
+
+
+def interval_footer(c: Canvas, data: dict) -> None:
+    """Draw the fixed interval-chart methodology footnotes."""
+    footers(
+        c,
+        [
+            (
+                "Simulated reviewers: behaviour comes from the simulator's assumptions, so these "
+                "runs test the method and Flagsmith's analysis, not real users."
+            ),
+            (
+                "Intervals for the per-piece, ablation and stacking rounds are computed from "
+                "their rates with the formula Flagsmith's numbers follow (about 333 or 3,333 "
+                "reviewers per variant). All others are Flagsmith's own."
+            ),
+            "*" + data["seed_caveat"],
+        ],
+        [1000, 1026, 1052],
+    )
+
+
+def intervals(c: Canvas, data: dict) -> None:
+    """Draw sample sizes, intervals and experiment tracks."""
+    frame(
+        c,
+        "Bigger samples, sharper answers",
+        "Each dot is one challenger against its control, with its 95% interval. "
+        "Lift on each experiment's main metric.",
+    )
+    legend(
+        c,
+        [
+            ("flow_b", "Workbench vs Guided"),
+            ("flow_c", "Canvas vs Guided"),
+            ("neutral", "Earlier experiments: winner vs control"),
+        ],
+        interval=True,
+    )
+    ax = interval_axes(c, data)
+    points = dodge(interval_points(data))
+    track_ids = {
+        point for track in data["intervals"]["tracks"].values() for point in track["points"]
+    }
+    draw_points(c, ax, points, track_ids)
+    interval_annotations(c, ax, data, points)
+    interval_footer(c, data)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=["ladder", "bump", "intervals"], action="append")
+    parser.add_argument("--theme", choices=["light", "dark", "both"], default="both")
+    parser.add_argument("--out", type=Path, default=Path("docs/charts"))
+    args = parser.parse_args()
+    folder = Path(__file__).resolve().parent
+    fonts = {}
+    for path in sorted((folder / "fonts").glob("*.ttf")):
+        font_manager.fontManager.addfont(str(path))
+        key = "Display" if "Display" in path.stem else path.stem.split("-")[-1]
+        fonts[key] = font_manager.FontProperties(fname=str(path))
+    data = load_data(folder.parents[1] / "docs/charts/experiments.json")
+    args.out.mkdir(parents=True, exist_ok=True)
+    charts = {
+        "ladder": (ladder, "experiment-ladder"),
+        "bump": (bump, "rank-bump"),
+        "intervals": (intervals, "sample-size"),
+    }
+    for theme in ["light", "dark"] if args.theme == "both" else [args.theme]:
+        for name in args.only or charts:
+            draw, filename = charts[name]
+            canvas = make_canvas(theme, fonts)
+            draw(canvas, data)
+            output = args.out / f"{filename}{'-dark' if theme == 'dark' else ''}.png"
+            canvas.fig.savefig(output, dpi=200, facecolor=canvas.colors["bg"])
+            plt.close(canvas.fig)
+            print(output)
+
+
+if __name__ == "__main__":
+    main()
