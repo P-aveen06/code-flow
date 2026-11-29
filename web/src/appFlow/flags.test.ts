@@ -238,3 +238,23 @@ describe("experimentSwitches", () => {
     expect(experimentSwitches({})).toEqual([]);
   });
 });
+
+describe("per-flow maps", () => {
+  it.each([
+    ["a", "b"], ["b", "today"], ["c", "a"], [null, "today"],
+  ] as const)("resolves flow %s to %s", (flow, expected) => {
+    expect(resolvePiece(flag(true, "map:a=b,b=off,c=a"), flow)).toBe(expected);
+    expect(resolvePiece(flag(true, "map:c=a,a=b,b=off"), flow)).toBe(expected);
+    expect(resolvePiece(flag(false, "map:a=b,b=off,c=a"), flow)).toBe("today");
+  });
+
+  it.each([
+    "map:", "map:a=a,b=b", "map:a=a,b=b,c=c,c=a", "map:a=a,b=b,d=c",
+    "map:a=a,b=b,c=flow", "map:a=a,b=b,c=", "map:a=a,b=b,c=c=off",
+    "map:a=a, b=b,c=c", "map:a=A,b=b,c=c",
+  ])("follows the flow for a malformed map %s", (value) => {
+    for (const flow of ["a", "b", "c"] as const) {
+      expect(resolvePiece(flag(true, value), flow)).toBe(flow);
+    }
+  });
+});

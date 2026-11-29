@@ -52,7 +52,8 @@ piece(switch):
   ui_<switch> flag missing           -> flow      (flags not created yet still follow app_flow)
   ui_<switch> flag disabled          -> "today"   (ablation turns a piece off)
   value "a" | "b" | "c"              -> that flow (pinned, or split in a stacking round)
-  anything else, including "flow"    -> flow
+  valid "map:a=<v>,b=<v>,c=<v>"       -> current flow's entry (off means "today")
+  anything else, including "flow"    -> flow (also malformed maps)
 ```
 
 - **Exposure**: on the landing page only, call `flagsmith.getExperimentFlag("app_flow")` once per
@@ -313,3 +314,37 @@ that identity is in, so reusing reviewers mixes rounds.
 Completing a round with `rollout --variant a` only closes it (Flagsmith serves the control to
 everyone until the next `set app_flow=split`). The round order and the tie rule are in the
 metrics doc; a flag with a running experiment can't be switched until that round is completed.
+
+
+### Lanes with another baseline
+
+In a lane environment, pin app_flow and the other pieces to the lane's baseline, then split
+one ui_* piece. For example (replace ui_P with a real switch such as ui_buttons):
+
+```bash
+python3 scripts/flagsmith_app_flow.py --environment "Lane B" set app_flow=b ui_P=split:b
+python3 scripts/flagsmith_experiment.py --environment "Lane B" --experiment ui_P --control b --round "swap B1" create
+# Use the same environment, experiment, control and round for status, refresh and rollout:
+python3 scripts/flagsmith_experiment.py --environment "Lane B" --experiment ui_P --control b --round "swap B1" status
+python3 scripts/flagsmith_experiment.py --environment "Lane B" --experiment ui_P --control b --round "swap B1" refresh --wait 180
+python3 scripts/flagsmith_experiment.py --environment "Lane B" --experiment ui_P --control b --round "swap B1" rollout --variant b
+```
+
+`split:b` serves B as the 34% control, with A and C at 33% each (B's option is 0%).
+Use `split:c` and `--control c` for a C baseline. Plain `split` and the default ui_* control
+remain A. Rolling out the control closes the experiment and keeps that baseline; pin a
+winning treatment before the next round. Use fresh simulator identities for every round.
+The simulator still runs `--experiment app_flow`; its summary groups visitors by app_flow
+and labels that flag's configured control, independently of the ui_* experiment's control.
+
+For the final face-off, restore `app_flow=split` and map each piece to its lane's winner:
+
+```bash
+python3 scripts/flagsmith_app_flow.py set app_flow=split ui_branch_switch=map:a=a,b=a,c=c
+```
+
+Maps are enabled string values with all split allocations at zero. Supply each flow a, b and c
+exactly once, in any order, with values a, b, c or off, without whitespace; the command stores
+them in a,b,c order. `off` selects today's UI for that flow. Python and TypeScript resolve maps
+identically: any malformed map follows app_flow, and app_flow off still selects today's UI
+for every piece. The switch script continues to refuse Production.

@@ -177,6 +177,7 @@ def _print_pieces_summary(
 ) -> None:
     mode = "dry run" if dry_run else "Flagsmith"
     print(f"Simulated visitors ({model} model, {mode})")
+    # This labels app_flow; a stacking ui_* experiment can have a different control.
     print(f"Experiment flag {experiment.flag} (control {experiment.control}).")
     if overrides:
         print(f"Dry-run pieces: {overrides}")

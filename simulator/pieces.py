@@ -191,13 +191,27 @@ def flow_from_flag(flag: Flag | DefaultFlag) -> str | None:
 
 
 def resolve_piece(flow: str | None, flag: Flag | DefaultFlag | None) -> str:
-    """One switch's version (resolvePiece in flags.ts). A missing flag follows the flow."""
+    """Resolve one piece, using identical map rules to web/src/appFlow/flags.ts resolvePiece.
+
+    Maps require a, b and c exactly once, with values a/b/c/off and no whitespace.
+    A malformed map follows the flow; off maps to today's UI.
+    """
     if flow is None:
         return TODAY
     if flag is None:
         return flow
     if not flag.enabled:
         return TODAY
+    if isinstance(flag.value, str) and flag.value.startswith("map:"):
+        mapping: dict[str, str] = {}
+        for entry in flag.value[4:].split(","):
+            key, separator, value = entry.partition("=")
+            if not separator or key not in FLOWS or key in mapping or value not in (*FLOWS, "off"):
+                return flow
+            mapping[key] = value
+        if set(mapping) != set(FLOWS):
+            return flow
+        return TODAY if mapping[flow] == "off" else mapping[flow]
     return flag.value if flag.value in FLOWS else flow
 
 
@@ -234,6 +248,7 @@ def read_visitor(client: PieceClient, identifier: str, traits: TraitMapping) -> 
             # after the app_flow round is completed, so it exposes the visitor on its own.
             flag = client.get_experiment_flag(name, identifier=identifier, traits=traits)
             exposed = exposed or _in_experiment(flag)
+        # Resolve the served value, including a B/C control with no variant metadata.
         pieces[switch] = resolve_piece(flow, flag)
     return VisitorFlags(exposed, flow, pieces)
 
