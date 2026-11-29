@@ -38,11 +38,97 @@ def estimate(p0: float, p1: float, n0: float, n1: float) -> Interval:
     return Interval(lift * 100, (lift - 1.96 * error) * 100, (lift + 1.96 * error) * 100, win * 100)
 
 
+def lane_cells(data: dict) -> dict[str, list[dict]]:
+    """Return ordered piece cells per lane, rejecting unsupported swap decisions."""
+    swap = data["swap_stacking"]
+    pieces = {piece["id"] for piece in swap["pieces"]}
+    result = {}
+    for lane in swap["lanes"]:
+        baseline = lane["baseline"]
+        context = f"Lane {lane['id']}"
+        if baseline not in "abc" or len(baseline) != 1:
+            raise ValueError(f"{context}: invalid baseline {baseline}")
+        if lane.get("running") is not None and lane["running"] not in pieces:
+            raise ValueError(f"{context}: unknown running piece {lane['running']}")
+        rounds = {}
+        for round_ in lane["rounds"]:
+            piece, kept = round_["piece"], round_["kept"]
+            context = f"Lane {lane['id']}, piece {piece}"
+            if piece not in pieces:
+                raise ValueError(f"{context}: unknown piece")
+            if piece in rounds:
+                raise ValueError(f"{context}: duplicate round")
+            if kept not in ("a", "b", "c"):
+                raise ValueError(f"{context}: invalid kept flow {kept}")
+            challengers = set("abc") - {baseline}
+            if not challengers <= round_["win"].keys():
+                raise ValueError(f"{context}: missing challenger win probability")
+            if kept != baseline and round_["win"][kept] < swap["threshold"]:
+                raise ValueError(f"{context}: swapped piece is below threshold")
+            if kept == baseline and any(
+                round_["win"][flow] >= swap["threshold"] for flow in challengers
+            ):
+                raise ValueError(f"{context}: held piece has a challenger at threshold")
+            rounds[piece] = round_
+        cells = []
+        for piece in swap["pieces"]:
+            round_ = rounds.get(piece["id"])
+            if round_:
+                state = "swapped" if round_["kept"] != baseline else "held"
+            elif piece["id"] == lane.get("running"):
+                state = "running"
+            else:
+                state = "pending"
+            cells.append(
+                {
+                    **piece,
+                    "state": state,
+                    "kept": round_["kept"] if round_ else None,
+                    "win": dict(round_["win"]) if round_ else {},
+                }
+            )
+        result[lane["id"]] = cells
+    return result
+
+
+def swap_reviewers(data: dict) -> int:
+    """Count completed lane rounds and any completed face-off reviewers."""
+    swap = data["swap_stacking"]
+    return sum(len(lane["rounds"]) for lane in swap["lanes"]) * swap["reviewers_per_round"] + (
+        swap["faceoff"]["reviewers"] if swap.get("faceoff") else 0
+    )
+
+
+def ladder_rows(data: dict) -> list[dict]:
+    """Resolve derived reviewer counts without changing the source evidence."""
+    return [
+        {
+            **row,
+            "reviewers": swap_reviewers(data)
+            if row.get("reviewers") == "from_swap"
+            else row.get("reviewers"),
+        }
+        for row in data["ladder"]
+    ]
+
+
+def faceoff_interval(arm: dict, control_rate: float | None = None) -> tuple[float, float]:
+    """Project supplied relative lift bounds onto the control rate, or estimate rate bounds."""
+    if "lift" in arm and control_rate is not None:
+        _, low, high = arm["lift"]
+        return control_rate * (1 + low / 100), control_rate * (1 + high / 100)
+    p = arm["rate"] / 100
+    if not 0 <= p <= 1 or arm["exposures"] <= 0:
+        raise ValueError("Face-off rates and exposures must be valid")
+    half = 1.96 * math.sqrt(p * (1 - p) / arm["exposures"]) * 100
+    return arm["rate"] - half, arm["rate"] + half
+
+
 def bump_data(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
     """Include the future face-off only when the data supplies its column."""
     groups = list(data["bump"]["groups"])
     columns = list(data["bump"]["columns"])
-    # Future face-off: use the same rates/exposures/win schema as a bump column.
+    # Future face-off: adapt supplied arms to the existing bump-column schema.
     faceoff = data["swap_stacking"].get("faceoff")
     if faceoff:
         groups.append(
@@ -52,7 +138,28 @@ def bump_data(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
                 "sample": f"{faceoff['reviewers']:,}",
             }
         )
-        columns.append({**faceoff, "group": "faceoff"})
+        # Part 2 stores arms rather than a bump column; keep the older shape readable.
+        column = {**faceoff, "group": "faceoff"}
+        if "arms" in faceoff:
+            arms = faceoff["arms"]
+            column.update(
+                label="Mixed flows",
+                rates={flow: arm["rate"] for flow, arm in arms.items()},
+                exposures={flow: arm["exposures"] for flow, arm in arms.items()},
+                win={
+                    flow: estimate(
+                        arms["a"]["rate"] / 100,
+                        arms[flow]["rate"] / 100,
+                        arms["a"]["exposures"],
+                        arms[flow]["exposures"],
+                    ).win
+                    for flow in "bc"
+                },
+            )
+            if faceoff["control"] == "a":
+                column["win"] = {flow: arms[flow]["win"] for flow in "bc"}
+                column["lift"] = {flow: arms[flow]["lift"] for flow in "bc" if "lift" in arms[flow]}
+        columns.append(column)
     return groups, columns
 
 
@@ -136,6 +243,7 @@ def dodge(points: list[Point]) -> list[Point]:
 
 
 def validate(data: dict) -> None:
+    lane_cells(data)
     groups, columns = bump_data(data)
     group_ids = {group["id"] for group in groups}
     for column in columns:
@@ -145,7 +253,7 @@ def validate(data: dict) -> None:
             raise ValueError(f"Unknown bump group: {column['group']}")
         if "callout" in column and column["callout"] not in data["bump"]["callouts"]:
             raise ValueError(f"Unknown callout: {column['callout']}")
-    for row in data["ladder"]:
+    for row in ladder_rows(data):
         if row["status"] == "done" and not row.get("reviewers"):
             raise ValueError(f"Completed ladder stage needs reviewers: {row['id']}")
     ids = {point.id for point in interval_points(data)}

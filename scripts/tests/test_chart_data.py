@@ -1,4 +1,4 @@
-"""Verify chart evidence, statistical calculations and data validation without matplotlib."""
+"""Verify chart evidence, statistics, validation and isolated rendering."""
 
 import copy
 import math
@@ -152,3 +152,184 @@ def test_future_faceoff_uses_supplied_data_without_mutation(data):
 def test_invalid_estimation_inputs(rates):
     with pytest.raises(ValueError):
         estimate(*rates)
+
+
+def test_lane_cells_follow_piece_order_and_preserve_evidence(data):
+    from chart_data import lane_cells
+
+    before = copy.deepcopy(data)
+    cells = lane_cells(data)
+    assert list(cells) == ["a", "b", "c"]
+    assert [cell["id"] for cell in cells["a"]] == [p["id"] for p in data["swap_stacking"]["pieces"]]
+    assert [cell["state"] for cell in cells["a"]] == [
+        "held",
+        "held",
+        "held",
+        "held",
+        "held",
+        "swapped",
+        "held",
+        "held",
+        "running",
+        "pending",
+        "pending",
+    ]
+    assert cells["a"][5]["kept"] == "b"
+    assert cells["b"][0]["kept"] == "a"
+    assert cells["c"][0]["kept"] == "a"
+    assert data == before
+
+
+@pytest.mark.parametrize(
+    "problem", ["piece", "kept", "swapped", "held", "missing_win", "duplicate"]
+)
+def test_lane_decision_validation_names_lane_and_piece(data, problem):
+    from chart_data import lane_cells
+
+    broken = copy.deepcopy(data)
+    lane = broken["swap_stacking"]["lanes"][0]
+    round_ = lane["rounds"][0]
+    if problem == "piece":
+        round_["piece"] = "unknown"
+    elif problem == "kept":
+        round_["kept"] = "d"
+    elif problem == "swapped":
+        round_["kept"] = "b"
+    elif problem == "held":
+        round_["win"]["b"] = 95
+    elif problem == "missing_win":
+        del round_["win"]["b"]
+    else:
+        lane["rounds"].append(copy.deepcopy(round_))
+    with pytest.raises(ValueError, match=f"Lane a, piece {round_['piece']}"):
+        lane_cells(broken)
+    with pytest.raises(ValueError):
+        validate(broken)
+
+
+def test_lane_threshold_is_inclusive_and_configurable(data):
+    from chart_data import lane_cells
+
+    data["swap_stacking"]["threshold"] = 90
+    round_ = data["swap_stacking"]["lanes"][0]["rounds"][0]
+    data["swap_stacking"]["lanes"] = data["swap_stacking"]["lanes"][:1]
+    round_["win"]["b"] = 90
+    round_["kept"] = "b"
+    assert lane_cells(data)["a"][0]["state"] == "swapped"
+
+
+@pytest.fixture
+def faceoff_data(data):
+    data["swap_stacking"]["faceoff"] = {
+        "reviewers": 30000,
+        "control": "a",
+        "arms": {
+            "a": {"rate": 36.9, "exposures": 10010},
+            "b": {"rate": 35.0, "exposures": 9990, "win": 1.0, "lift": [-5.1, -8.2, -2.0]},
+            "c": {"rate": 36.0, "exposures": 10000, "win": 20.0, "lift": [-2.4, -5.6, 0.8]},
+        },
+        "winner": "a",
+    }
+    return data
+
+
+def test_swap_counts_and_ladder_resolution(data, faceoff_data):
+    from chart_data import ladder_rows, swap_reviewers
+
+    assert swap_reviewers(faceoff_data) == 150000
+    faceoff_data["swap_stacking"]["faceoff"] = None
+    assert swap_reviewers(data) == 120000
+    row = next(row for row in ladder_rows(data) if row["id"] == "swap_stacking")
+    assert row["reviewers"] == 120000
+    assert row["planned_reviewers"] == 330000
+    assert data["ladder"][-2]["reviewers"] == "from_swap"
+    for lane in data["swap_stacking"]["lanes"]:
+        lane["rounds"] = []
+    assert swap_reviewers(data) == 0
+
+
+def test_faceoff_arms_feed_bump_and_absolute_intervals(faceoff_data):
+    from chart_data import faceoff_interval
+
+    validate(faceoff_data)
+    column = bump_data(faceoff_data)[1][-1]
+    assert column["label"] == "Mixed flows"
+    assert column["rates"] == {"a": 36.9, "b": 35.0, "c": 36.0}
+    assert column["win"] == {"b": 1.0, "c": 20.0}
+    assert column_interval(column, "b").low == -8.2
+    assert faceoff_interval(
+        faceoff_data["swap_stacking"]["faceoff"]["arms"]["b"], 36.9
+    ) == pytest.approx((33.8742, 36.162))
+    assert faceoff_interval(faceoff_data["swap_stacking"]["faceoff"]["arms"]["a"]) == pytest.approx(
+        (35.9547, 37.8453), abs=0.001
+    )
+
+
+def test_faceoff_filled_and_partial_rendering(faceoff_data, tmp_path):
+    """Exercise the filled renderer in an isolated plotting environment, in both themes."""
+    import json
+    import subprocess
+
+    source = Path(__file__).resolve().parents[1] / "charts"
+    fixture = tmp_path / "faceoff.json"
+    fixture.write_text(json.dumps(faceoff_data))
+    runner = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import build_charts as charts
+from chart_data import load_data
+from matplotlib import font_manager
+import matplotlib.pyplot as plt
+folder, fixture, output = map(Path, sys.argv[1:])
+fonts = {}
+for path in (folder / "fonts").glob("*.ttf"):
+    key = "Display" if "Display" in path.stem else path.stem.split("-")[-1]
+    fonts[key] = font_manager.FontProperties(fname=str(path))
+data = load_data(fixture)
+for theme in ("light", "dark"):
+    for step in (1, 2):
+        c = charts.make_canvas(theme, fonts)
+        charts.faceoff(c, data, step)
+        path = output / f"filled-{theme}-{step}.png"
+        c.fig.savefig(path)
+        assert plt.imread(path).shape[:2] == (2160, 3840)
+        groups = {a.get_gid(): a for a in c.ax.get_children() if a.get_gid()}
+        assert all(f"strip-{flow}" in groups for flow in "abc")
+        if step == 1:
+            assert "arm-a" not in groups
+        else:
+            assert all(f"arm-{flow}" in groups for flow in "abc")
+            labels = [a.get_text() for group in groups.values()
+                      if isinstance(group, charts.SvgGroup) for a in group.artists
+                      if isinstance(a, charts.Text)]
+            assert "Winner" in labels
+            assert "36.9%" in labels
+            assert "vs mix A: 1% to win" in labels
+            c.fig.savefig(output / f"filled-{theme}.svg")
+        plt.close(c.fig)
+# Every full chart also accepts the new arms-shaped face-off evidence.
+for draw in (charts.ladder, charts.bump, charts.intervals, charts.lanes):
+    c = charts.make_canvas("light", fonts)
+    draw(c, data)
+    c.fig.canvas.draw()
+    plt.close(c.fig)
+"""
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "--with",
+            "matplotlib>=3.8,<4",
+            "python",
+            "-c",
+            runner,
+            str(source),
+            str(fixture),
+            str(tmp_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert 'id="arm-a"' in (tmp_path / "filled-light.svg").read_text()

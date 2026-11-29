@@ -90,6 +90,22 @@ narrow result with a larger sample before rolling it out.
   <img alt="Lift against control for every comparison against reviewers per variant on a log scale: intervals are wide at a few hundred reviewers per variant and narrow at thousands, and Canvas's flow view moves from an early +28% at 1,000 reviewers to -6% in the larger confirmation round" src="docs/charts/sample-size.png">
 </picture>
 
+**Swap stacking, running now.** Three lanes run in parallel, each in its own
+Flagsmith environment and each starting from one whole flow. Every round tries
+the other two flows' version of one piece, and a swap stays only when Flagsmith
+is at least 95% sure it beats the lane's own piece. The three mixed flows then
+meet in a face-off.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-lanes-dark.png">
+  <img alt="Three swap-stacking lanes, one per starting flow, with one tile per piece showing whose version each lane kept: lane A kept Guided's pieces except Workbench's sign-in, and lanes B and C took Guided's flow view" src="docs/charts/swap-lanes.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-faceoff-dark.png">
+  <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
+</picture>
+
 **Flow A (Guided) is the pick**, and it is pinned in Development.
 [Full results, every round](docs/experiment-results.md#app_flow-experiment-which-whole-app-helps-reviewers-finish-simulated-reviewers) · [How the rounds run](docs/APP_FLOW_BUILD.md)
 

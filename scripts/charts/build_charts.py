@@ -1,9 +1,11 @@
-"""Render the experiment ladder, round ranks and sample-size evidence in both themes."""
+"""Render five experiment charts in both themes, with optional animation frames and SVGs."""
 
 import argparse
 import math
 import os
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import combinations, pairwise
 from pathlib import Path
@@ -16,8 +18,20 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from chart_data import Point, bump_data, clear_flags, dodge, interval_points, load_data, ranks
+from chart_data import (
+    Point,
+    bump_data,
+    clear_flags,
+    dodge,
+    faceoff_interval,
+    interval_points,
+    ladder_rows,
+    lane_cells,
+    load_data,
+    ranks,
+)
 from matplotlib import font_manager
+from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.backend_bases import RendererBase
 from matplotlib.colors import to_rgb
@@ -119,7 +133,7 @@ class Canvas:
         fill: str,
         radius: float = 4,
         **kwargs,
-    ) -> None:
+    ) -> FancyBboxPatch:
         patch = FancyBboxPatch(
             (x, y),
             width,
@@ -130,6 +144,35 @@ class Canvas:
             **kwargs,
         )
         self.ax.add_patch(patch)
+        return patch
+
+
+class SvgGroup(Artist):
+    """Keep related artists together under a stable SVG group without rasterizing."""
+
+    def __init__(self, artists: list[Artist], gid: str) -> None:
+        super().__init__()
+        self.artists = artists
+        self.set_zorder(3)
+        self.set_gid(gid)
+
+    def draw(self, renderer: RendererBase) -> None:
+        renderer.open_group("chart", gid=self.get_gid())
+        for artist in sorted(self.artists, key=lambda item: item.get_zorder()):
+            artist.draw(renderer)
+        renderer.close_group("chart")
+
+
+@contextmanager
+def svg_group(c: Canvas, gid: str) -> Iterator[None]:
+    before = set(c.ax.get_children())
+    yield
+    artists = [artist for artist in c.ax.get_children() if artist not in before]
+    for artist in artists:
+        artist.remove()
+        artist.set_figure(c.fig)
+        artist.axes = c.ax
+    c.ax.add_artist(SvgGroup(artists, gid))
 
 
 def balanced_lines(artist: Text, label: str, width: float, renderer: RendererBase) -> str:
@@ -174,14 +217,15 @@ def make_canvas(theme: str, fonts: dict[str, FontProperties]) -> Canvas:
 
 
 def frame(c: Canvas, title: str, subtitle: str) -> None:
-    c.text(64, 84, title, 46, "Display")
+    c.text(64, 84, title, 46, "Display").set_gid("title")
     c.text(64, 124, subtitle, 22, color="muted", width=1536, minimum=20)
     c.text(1856, 84, "code-flow × Flagsmith", 20, "Medium", "muted", ha="right")
 
 
 def footers(c: Canvas, lines: list[str], ys: list[int]) -> None:
-    for line, y in zip(lines, ys):
-        c.text(64, y, line, 17, color="muted", width=1792)
+    with svg_group(c, "footer"):
+        for line, y in zip(lines, ys):
+            c.text(64, y, line, 17, color="muted", width=1792)
 
 
 def ladder_chain(c: Canvas, rows: list[dict], height: float) -> list[float]:
@@ -189,6 +233,8 @@ def ladder_chain(c: Canvas, rows: list[dict], height: float) -> list[float]:
     centres = [
         206 + (i + 0.5) * height for i, row in enumerate(rows) if row["family"] == "app_flow"
     ]
+    if not centres:
+        return centres
     c.line([146, 146], [centres[0], centres[-1]], "flow_a", 2)
     for index, y in enumerate(centres):
         c.circle(146, y, 6, c.colors["bg"])
@@ -210,22 +256,49 @@ def ladder_chain(c: Canvas, rows: list[dict], height: float) -> list[float]:
 
 def ladder_result(c: Canvas, row: dict, centre: float, maximum: int) -> None:
     """Draw a reviewer bar or an upcoming-stage outline."""
-    if row["status"] == "done":
-        length = max(4, row["reviewers"] / maximum * 480)
+    if row.get("reviewers") or (row["status"] == "running" and row.get("planned_reviewers")):
+        done = row.get("reviewers") or 0
+        planned = row.get("planned_reviewers")
+        length = max(4, done / maximum * 480) if done else 0
         fill = c.colors["flow_a" if row["family"] == "app_flow" else "neutral"]
-        c.panel(780, centre - 12, length, 24, fill, linewidth=0)
-        c.ax.add_patch(
-            plt.Rectangle((780, centre - 12), min(4, length), 24, facecolor=fill, linewidth=0)
+        if planned:
+            c.panel(
+                780,
+                centre - 12,
+                max(4, planned / maximum * 480),
+                24,
+                "none",
+                edgecolor=c.colors["muted"],
+                linewidth=1.5 * 0.72,
+                linestyle="--",
+            )
+        if done:
+            c.panel(780, centre - 12, length, 24, fill, linewidth=0)
+            c.ax.add_patch(
+                plt.Rectangle(
+                    (780, centre - 12), min(4, length), 24, facecolor=fill, linewidth=0, zorder=3
+                )
+            )
+        label = (
+            f"{done:,} of {planned:,}" if planned else f"{done:,}" + row.get("reviewers_note", "")
         )
-        c.text(
+        value = c.text(
             790 + length,
             centre,
-            f"{row['reviewers']:,}" + row.get("reviewers_note", ""),
+            label,
             20,
             "SemiBold",
             va="center",
         )
-        c.text(1360, centre, row["outcome"], 19, width=496, wrap=True, va="center")
+        if planned:
+            outline_end = 780 + max(4, planned / maximum * 480)
+            label_width = value.get_window_extent(c.fig.canvas.get_renderer()).width / 2
+            if 790 + length + label_width > outline_end:
+                value.set_x(outline_end + 10)
+        result = row.get("outcome") or (
+            "Running now" if row["status"] == "running" else "Results land here"
+        )
+        c.text(1360, centre, result, 19, width=496, wrap=True, va="center")
     else:
         c.panel(
             780, centre - 12, 150, 24, "none", edgecolor=c.colors["muted"], linewidth=1.5 * 0.72
@@ -263,7 +336,7 @@ def ladder_footer(c: Canvas, data: dict) -> None:
     c.text(
         64,
         1000,
-        f"{totals['reviewers']:,} simulated reviewers · "
+        f"{totals['reviewers']:,} simulated reviewers so far · "
         f"{totals['flag_requests_floor']:,}+ flag requests · more than {multiple}× the "
         f"{totals['cloud_free_requests_per_month']:,} requests a month on Flagsmith Cloud "
         "Free, so Flagsmith runs self-hosted in Docker",
@@ -282,7 +355,7 @@ def ladder_footer(c: Canvas, data: dict) -> None:
     footers(c, lines, [1030, 1054])
 
 
-def ladder(c: Canvas, data: dict) -> None:
+def ladder(c: Canvas, data: dict, step: int | None = None) -> None:
     """Draw the stage ladder from reviewer counts and outcomes."""
     frame(
         c,
@@ -292,14 +365,17 @@ def ladder(c: Canvas, data: dict) -> None:
     )
     for x, label in [(170, "Stage"), (780, "Simulated reviewers"), (1360, "Result")]:
         c.text(x, 188, label, 17, "SemiBold", "muted")
-    rows = data["ladder"]
+    rows = ladder_rows(data)
     height = (930 - 206) / len(rows)
-    maximum = max(row["reviewers"] or 0 for row in rows)
-    centres = ladder_chain(c, rows, height)
-    for index, row in enumerate(rows):
+    maximum = max(max(row["reviewers"] or 0, row.get("planned_reviewers", 0)) for row in rows)
+    visible = rows[:step]
+    centres = ladder_chain(c, visible, height)
+    for index, row in enumerate(visible):
         centre = 206 + (index + 0.5) * height
-        ladder_row(c, row, centre, height, maximum, centre == centres[0])
-    ladder_footer(c, data)
+        with svg_group(c, f"row-{index + 1:02d}"):
+            ladder_row(c, row, centre, height, maximum, bool(centres) and centre == centres[0])
+    if step is None or step >= len(rows):
+        ladder_footer(c, data)
 
 
 def blend(color: str, bg: str) -> tuple:
@@ -346,9 +422,20 @@ def legend(c: Canvas, entries: list[tuple[str, str]], interval: bool = False) ->
         x += 30 + artist.get_window_extent(c.fig.canvas.get_renderer()).width / 2 + 36
 
 
-def bump_headers(c: Canvas, groups: list[dict], columns: list[dict], xs: list[float]) -> None:
+def bump_headers(
+    c: Canvas,
+    groups: list[dict],
+    columns: list[dict],
+    xs: list[float],
+    visible: int | None = None,
+) -> None:
+    seen_groups = {column["group"] for column in columns[:visible]}
     for group in groups:
+        if group["id"] not in seen_groups:
+            continue
         positions = [x for x, col in zip(xs, columns) if col["group"] == group["id"]]
+        if not positions:
+            continue
         left, right = min(positions) - 22, max(positions) + 22
         width = right - left + (120 if len(positions) == 1 else 0)
         label = c.text(
@@ -365,10 +452,10 @@ def bump_headers(c: Canvas, groups: list[dict], columns: list[dict], xs: list[fl
         c.text((left + right) / 2, 274 + extra, group["sample"], 19, color="muted", ha="center")
         c.line([left, right], [288 + extra] * 2, width=2)
     # Labels on alternating baselines must also fit alongside same-tier neighbours.
-    for index, (x, column) in enumerate(zip(xs, columns)):
+    for index, (x, column) in enumerate(zip(xs[:visible], columns[:visible])):
         c.text(
             x, 326 + 24 * (index % 2), column["label"], 17, color="muted", ha="center", width=118
-        )
+        ).set_gid(f"col-{index + 1:02d}")
 
 
 def padded_box(box: Bbox, gap: float) -> Bbox:
@@ -465,6 +552,7 @@ def bump_lines(
         c.ax.add_patch(
             PathPatch(
                 path,
+                gid=f"line-{flow}-{i:02d}-{i + 1:02d}",
                 facecolor="none",
                 edgecolor=color,
                 lw=4 * 0.72,
@@ -480,27 +568,28 @@ def bump_nodes(
 ) -> None:
     """Draw solid or faded numbered nodes over rank connections."""
     for i, (x, y) in enumerate(zip(xs, ys)):
-        c.circle(x, y, 25, c.colors["bg"])
-        clear = clears[i][flow]
-        c.circle(
-            x,
-            y,
-            21,
-            color if clear else blend(color, c.colors["bg"]),
-            edgecolor=color,
-            linewidth=0 if clear else 2.5 * 0.72,
-        )
-        number = c.text(
-            x,
-            y,
-            str(positions[i][flow]),
-            20,
-            "Bold" if clear else "SemiBold",
-            va="center",
-            ha="center",
-        )
-        if clear:
-            number.set_color("white")
+        with svg_group(c, f"node-{flow}-{i + 1:02d}"):
+            c.circle(x, y, 25, c.colors["bg"])
+            clear = clears[i][flow]
+            c.circle(
+                x,
+                y,
+                21,
+                color if clear else blend(color, c.colors["bg"]),
+                edgecolor=color,
+                linewidth=0 if clear else 2.5 * 0.72,
+            )
+            number = c.text(
+                x,
+                y,
+                str(positions[i][flow]),
+                20,
+                "Bold" if clear else "SemiBold",
+                va="center",
+                ha="center",
+            )
+            if clear:
+                number.set_color("white")
 
 
 def bump_footer(c: Canvas, data: dict) -> None:
@@ -522,7 +611,7 @@ def bump_footer(c: Canvas, data: dict) -> None:
     )
 
 
-def bump(c: Canvas, data: dict) -> None:
+def bump(c: Canvas, data: dict, step: int | None = None) -> None:
     """Draw flow ranks, callouts and the chosen outcome."""
     frame(
         c,
@@ -530,13 +619,14 @@ def bump(c: Canvas, data: dict) -> None:
         "Rank on Journey completed: understood the diff, then reached a second branch's "
         "flow view. Rates from Flagsmith Experimentation.",
     )
-    legend(
-        c,
-        [
-            (f"flow_{key}", f"{flow['letter']} {flow['name']}")
-            for key, flow in data["flows"].items()
-        ],
-    )
+    with svg_group(c, "legend"):
+        legend(
+            c,
+            [
+                (f"flow_{key}", f"{flow['letter']} {flow['name']}")
+                for key, flow in data["flows"].items()
+            ],
+        )
     groups, columns = bump_data(data)
     pitch = (1590 - 280 - 20 * (len(groups) - 1)) / (len(columns) - 1)
     xs, gaps = [], 0
@@ -544,7 +634,8 @@ def bump(c: Canvas, data: dict) -> None:
         if i and column["group"] != columns[i - 1]["group"]:
             gaps += 20
         xs.append(280 + i * pitch + gaps)
-    bump_headers(c, groups, columns, xs)
+    bump_headers(c, groups, columns, xs, visible=step)
+    columns, xs = columns[:step], xs[:step]
     positions = [ranks(column) for column in columns]
     clears = [clear_flags(column, data["bump"]["clear_threshold"]) for column in columns]
     for rank in range(1, 4):
@@ -555,7 +646,8 @@ def bump(c: Canvas, data: dict) -> None:
         bump_lines(c, data, flow, color, xs, ys, clears)
         bump_nodes(c, flow, color, xs, ys, positions, clears)
     bump_callouts(c, data, columns, xs)
-    outcome_panel(c, data)
+    if step is None or step >= len(bump_data(data)[1]):
+        outcome_panel(c, data)
     bump_footer(c, data)
 
 
@@ -865,7 +957,7 @@ def interval_footer(c: Canvas, data: dict) -> None:
     )
 
 
-def intervals(c: Canvas, data: dict) -> None:
+def intervals(c: Canvas, data: dict, step: int | None = None) -> None:
     """Draw sample sizes, intervals and experiment tracks."""
     frame(
         c,
@@ -873,31 +965,365 @@ def intervals(c: Canvas, data: dict) -> None:
         "Each dot is one challenger against its control, with its 95% interval. "
         "Lift on each experiment's main metric.",
     )
-    legend(
-        c,
-        [
-            ("flow_b", "Workbench vs Guided"),
-            ("flow_c", "Canvas vs Guided"),
-            ("neutral", "Earlier experiments: winner vs control"),
-        ],
-        interval=True,
-    )
+    with svg_group(c, "legend"):
+        legend(
+            c,
+            [
+                ("flow_b", "Workbench vs Guided"),
+                ("flow_c", "Canvas vs Guided"),
+                ("neutral", "Earlier experiments: winner vs control"),
+            ],
+            interval=True,
+        )
     ax = interval_axes(c, data)
     points = dodge(interval_points(data))
     track_ids = {
         point for track in data["intervals"]["tracks"].values() for point in track["points"]
     }
+    if step is not None:
+        stages = ["earlier", "best_of_three", "per_piece", "confirm", "ablation", "stacking"]
+        visible = set(stages[: 0 if step == 1 else 1 if step == 2 else step])
+        points = [
+            p
+            for p in points
+            if ("earlier" if p.family == "earlier" else p.id.split(":")[0]) in visible
+        ]
     draw_points(c, ax, points, track_ids)
-    interval_annotations(c, ax, data, points)
+    if step is None or step >= 5:
+        interval_annotations(c, ax, data, points)
+    else:
+        occupied = []
+        for point in points:
+            px, py = ax.transData.transform((point.display_x, point.interval.lift))
+            occupied.append(Bbox.from_bounds(px - 20, py - 20, 40, 40))
+        direct_labels(c, ax, points, occupied, data["intervals"]["noise_band_base_rate"] / 100)
     interval_footer(c, data)
+
+
+def swap_footer(c: Canvas, data: dict, faceoff: bool = False) -> None:
+    """Explain the simulated evidence and the lane or face-off method."""
+    footers(
+        c,
+        [
+            (
+                "Simulated reviewers: behaviour comes from simulator/experiments/app_flow.yaml, "
+                "so these runs test the method and Flagsmith's analysis, not real users."
+            ),
+            "Mixed flows come from the three swap-stacking lanes; the face-off splits app_flow "
+            "three ways and maps each ui_ piece to its lane's choice."
+            if faceoff
+            else f"{data['swap_stacking']['reviewers_per_round']:,} reviewers per round, each sender with its own random seed. "
+            "Percentages: Flagsmith's chance that a swap beats the lane's own piece on Journey completed.",
+        ],
+        [1000, 1026],
+    )
+
+
+def flow_label(c: Canvas, data: dict, lane: dict, y: float, mixed: bool = False) -> None:
+    """Label a lane with its baseline flow and Flagsmith environment."""
+    flow = lane["baseline"]
+    c.circle(86, y - 18, 22, c.colors[f"flow_{flow}"])
+    c.text(86, y - 18, flow.upper(), 22, "Bold", "white", ha="center", va="center")
+    letter = lane["id"].upper()
+    c.text(122, y - 26, f"Mixed flow {letter}" if mixed else f"Lane {letter}", 26, "SemiBold")
+    c.text(
+        122,
+        y + 4,
+        f"from lane {letter}" if mixed else f"Starts from {data['flows'][flow]['name']}",
+        17 if mixed else 19,
+        color="muted",
+    )
+    if not mixed:
+        c.text(122, y + 31, f"Flagsmith: {lane['environment']}", 17, color="muted", width=275)
+
+
+def swap_tile(
+    c: Canvas, cell: dict, x: float, y: float, size: float, compact: bool = False
+) -> None:
+    """Draw one held, swapped, running or pending piece tile."""
+    state = cell["state"]
+    color = c.colors[f"flow_{cell['kept']}"] if cell["kept"] else c.colors["grid"]
+    left, top = x - size / 2, y - size / 2
+    radius = 8 if compact else 14
+    if state in ("held", "swapped"):
+        c.panel(
+            left,
+            top,
+            size,
+            size,
+            color if state == "swapped" else blend(color, c.colors["bg"]),
+            radius,
+            edgecolor=color,
+            linewidth=2.5 * 0.72,
+        )
+        c.text(
+            x,
+            y,
+            cell["kept"].upper(),
+            20 if compact else 28,
+            "Bold",
+            "white" if state == "swapped" else "text",
+            ha="center",
+            va="center",
+        )
+        if state == "swapped" and not compact:
+            c.panel(
+                left - 5,
+                top - 5,
+                size + 10,
+                size + 10,
+                "none",
+                radius + 5,
+                edgecolor=c.colors["text"],
+                linewidth=3 * 0.72,
+            )
+            c.panel(x - 25, top - 34, 50, 22, c.colors["text"], 11, linewidth=0)
+            c.text(x, top - 23, "swap", 14, "SemiBold", "bg", ha="center", va="center")
+    else:
+        c.panel(
+            left,
+            top,
+            size,
+            size,
+            "none",
+            radius,
+            edgecolor=c.colors["muted" if state == "running" and not compact else "grid"],
+            linewidth=(2 if state == "running" else 1.5) * 0.72,
+            linestyle="--",
+        )
+        if state == "running" and not compact:
+            c.text(x, y, "running", 14, color="muted", ha="center", va="center")
+
+
+def probability_label(win: float) -> str:
+    if win < 1:
+        return "<1%"
+    if win > 99:
+        return ">99%"
+    return f"{win:.0f}%"
+
+
+def lanes_legend(c: Canvas, data: dict) -> None:
+    """Keep all flow and tile keys on one row below the two-line subtitle."""
+    with svg_group(c, "legend"):
+        x = 64
+        for flow, details in data["flows"].items():
+            c.circle(x + 9, 210, 9, c.colors[f"flow_{flow}"])
+            label = c.text(x + 28, 217, f"{flow.upper()} {details['name']}", 22, "Medium")
+            x += 64 + label.get_window_extent(c.fig.canvas.get_renderer()).width / 2
+        for state, label in [
+            ("held", "Lane's own piece kept"),
+            ("swapped", "Swap won (≥ 95%)"),
+            ("running", "Running or next"),
+        ]:
+            # Small legend keys use the same fill and outline language as the grid.
+            if state == "running":
+                c.panel(
+                    x,
+                    198,
+                    24,
+                    24,
+                    "none",
+                    8,
+                    edgecolor=c.colors["muted"],
+                    linewidth=2 * 0.72,
+                    linestyle="--",
+                )
+            else:
+                swap_tile(c, {"state": state, "kept": "a"}, x + 12, 210, 24, True)
+            text = c.text(x + 36, 217, label, 20, color="muted")
+            x += 70 + text.get_window_extent(c.fig.canvas.get_renderer()).width / 2
+
+
+def lanes(c: Canvas, data: dict, step: int | None = None) -> None:
+    """Draw parallel lane decisions and their reported win probabilities."""
+    frame(c, "Swap stacking: three lanes, run in parallel", "")
+    c.text(
+        64,
+        124,
+        "Each lane starts from one whole flow in its own Flagsmith environment. Each round tries "
+        "the other two flows' version of one piece; a swap stays only if Flagsmith is at least "
+        "95% sure it beats the lane's own.",
+        21,
+        color="muted",
+        width=1792,
+        wrap=True,
+    )
+    lanes_legend(c, data)
+    swap = data["swap_stacking"]
+    cells_by_lane = lane_cells(data)
+    for index, piece in enumerate(swap["pieces"]):
+        x = 420 + 114 * index
+        c.text(x, 252, str(index + 1), 15, "Medium", "muted", ha="center")
+        c.text(x, 284 + 22 * (index % 2), piece["label"], 17, color="muted", ha="center", width=145)
+    for lane, y in zip(swap["lanes"], [410, 620, 830]):
+        flow_label(c, data, lane, y)
+        c.line([380, 1600], [y - 18] * 2)
+        visible = []
+        for index, cell in enumerate(cells_by_lane[lane["id"]]):
+            if step is not None and index >= step:
+                cell = {**cell, "state": "pending", "kept": None, "win": {}}
+            visible.append(cell)
+            x = 420 + 114 * index
+            with svg_group(c, f"tile-{lane['id']}-{index + 1:02d}"):
+                swap_tile(c, cell, x, y - 18, 80)
+                if cell["win"]:
+                    for line, challenger in enumerate(
+                        flow for flow in "abc" if flow != lane["baseline"]
+                    ):
+                        c.circle(x - 29, y + 47 + 23 * line, 3, c.colors[f"flow_{challenger}"])
+                        c.text(
+                            x - 19,
+                            y + 52 + 23 * line,
+                            f"{challenger.upper()} {probability_label(cell['win'][challenger])}",
+                            15,
+                            color="muted",
+                        )
+        finished = sum(cell["state"] in ("held", "swapped") for cell in visible)
+        c.text(1620, y - 42, f"{finished} of {len(visible)} rounds", 19, "SemiBold", width=236)
+        swaps = [cell for cell in visible if cell["state"] == "swapped"]
+        if swaps:
+            c.text(1620, y - 12, "Swapped in:", 17, color="muted")
+            for index, cell in enumerate(swaps):
+                c.text(
+                    1620,
+                    y + 16 + index * 24,
+                    f"{cell['kept'].upper()}'s {cell['label'].lower()}",
+                    17,
+                    width=236,
+                )
+        else:
+            c.text(
+                1620,
+                y - 12,
+                "No swaps" if finished == len(visible) else "No swaps so far",
+                17,
+                color="muted",
+            )
+    swap_footer(c, data)
+
+
+def faceoff(c: Canvas, data: dict, step: int | None = None) -> None:
+    """Compare mixed-flow compositions, with a placeholder until results exist."""
+    frame(
+        c,
+        "Face-off: the three mixed flows, head to head",
+        "Each mixed flow keeps the pieces its lane chose. One Flagsmith experiment, simulated reviewers.",
+    )
+    swap = data["swap_stacking"]
+    cells_by_lane = lane_cells(data)
+    result = swap.get("faceoff")
+    show_results = step is None or step >= 2
+    for index, piece in enumerate(swap["pieces"]):
+        c.text(
+            403 + 56 * index,
+            285,
+            piece["label"],
+            14,
+            color="muted",
+            ha="center",
+            va="bottom",
+            width=52,
+            wrap=True,
+        )
+    if result and show_results:
+        for tick in range(30, 41, 2):
+            x = 1080 + (tick - 30) * 62
+            c.line([x, x], [300, 900])
+            c.text(x, 931, f"{tick}%", 18, color="muted", ha="center")
+        c.line([1080, 1700], [900, 900])
+        c.text(1390, 968, "Journey completed", 21, "Medium", "muted", ha="center")
+    for lane, y in zip(swap["lanes"], [380, 590, 800]):
+        flow_label(c, data, lane, y, mixed=True)
+        with svg_group(c, f"strip-{lane['id']}"):
+            for index, cell in enumerate(cells_by_lane[lane["id"]]):
+                swap_tile(c, cell, 403 + 56 * index, y - 18, 46, True)
+        if not show_results:
+            continue
+        with svg_group(c, f"arm-{lane['id']}"):
+            if result is None:
+                c.panel(
+                    1080,
+                    y - 53,
+                    620,
+                    70,
+                    "none",
+                    12,
+                    edgecolor=c.colors["muted"],
+                    linewidth=1.5 * 0.72,
+                    linestyle="--",
+                )
+                c.text(
+                    1390,
+                    y - 18,
+                    "Runs after the three lanes finish",
+                    19,
+                    "Medium",
+                    "muted",
+                    ha="center",
+                    va="center",
+                )
+                continue
+            arm = result["arms"][lane["id"]]
+            low, high = faceoff_interval(arm, result["arms"][result["control"]]["rate"])
+            x = 1080 + (arm["rate"] - 30) * 62
+            left, right = [1080 + (rate - 30) * 62 for rate in (low, high)]
+            c.line([left, right], [y - 18] * 2, f"flow_{lane['baseline']}", 2)
+            c.circle(
+                x,
+                y - 18,
+                9,
+                c.colors[f"flow_{lane['baseline']}"],
+                edgecolor=c.colors["bg"],
+                linewidth=2 * 0.72,
+            )
+            labels = [
+                c.text(
+                    right + 14,
+                    y - 12,
+                    f"{arm['rate']:.1f}%",
+                    20,
+                    "SemiBold",
+                    bbox={"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 4 * 0.72},
+                )
+            ]
+            if lane["id"] != result["control"]:
+                labels.append(
+                    c.text(
+                        right + 14,
+                        y + 12,
+                        f"vs mix {result['control'].upper()}: {probability_label(arm['win'])} to win",
+                        17,
+                        color="muted",
+                        bbox={"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 4 * 0.72},
+                    )
+                )
+            label_width = max(
+                label.get_window_extent(c.fig.canvas.get_renderer()).width / 2 for label in labels
+            )
+            # Leave room for the background padding before the winner badge column.
+            label_x = min(right + 14, 1710 - label_width)
+            for label in labels:
+                label.set_x(label_x)
+            if lane["id"] == result["winner"]:
+                c.panel(1720, y - 37, 136, 38, c.colors["text"], 19, linewidth=0)
+                c.text(1788, y - 18, "Winner", 18, "SemiBold", "bg", ha="center", va="center")
+    swap_footer(c, data, faceoff=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=["ladder", "bump", "intervals"], action="append")
+    parser.add_argument(
+        "--only", choices=["ladder", "bump", "intervals", "lanes", "faceoff"], action="append"
+    )
     parser.add_argument("--theme", choices=["light", "dark", "both"], default="both")
     parser.add_argument("--out", type=Path, default=Path("docs/charts"))
+    parser.add_argument("--steps", type=Path, help="Write progressive PNG frames to this directory")
+    parser.add_argument(
+        "--svg", action="store_true", help="Also write SVGs with stable animation IDs"
+    )
     args = parser.parse_args()
+    matplotlib.rcParams["svg.fonttype"] = "path"
     folder = Path(__file__).resolve().parent
     fonts = {}
     for path in sorted((folder / "fonts").glob("*.ttf")):
@@ -910,6 +1336,8 @@ def main() -> None:
         "ladder": (ladder, "experiment-ladder"),
         "bump": (bump, "rank-bump"),
         "intervals": (intervals, "sample-size"),
+        "lanes": (lanes, "swap-lanes"),
+        "faceoff": (faceoff, "swap-faceoff"),
     }
     for theme in ["light", "dark"] if args.theme == "both" else [args.theme]:
         for name in args.only or charts:
@@ -918,8 +1346,28 @@ def main() -> None:
             draw(canvas, data)
             output = args.out / f"{filename}{'-dark' if theme == 'dark' else ''}.png"
             canvas.fig.savefig(output, dpi=200, facecolor=canvas.colors["bg"])
+            if args.svg:
+                canvas.fig.savefig(output.with_suffix(".svg"), facecolor=canvas.colors["bg"])
             plt.close(canvas.fig)
             print(output)
+            if args.steps:
+                count = {
+                    "ladder": len(data["ladder"]),
+                    "bump": len(bump_data(data)[1]),
+                    "intervals": 6,
+                    "lanes": len(data["swap_stacking"]["pieces"]),
+                    "faceoff": 2 if data["swap_stacking"].get("faceoff") else 1,
+                }[name]
+                directory = args.steps / output.stem
+                directory.mkdir(parents=True, exist_ok=True)
+                for step in range(1, count + 1):
+                    canvas = make_canvas(theme, fonts)
+                    draw(canvas, data, step=step)
+                    canvas.fig.savefig(
+                        directory / f"{step:02d}.png", dpi=200, facecolor=canvas.colors["bg"]
+                    )
+                    plt.close(canvas.fig)
+                print(f"{directory}: {count} frames")
 
 
 if __name__ == "__main__":
