@@ -1,9 +1,73 @@
 # Set up Flagsmith for code-flow
 
+## Quick start
+
+Pick one. **Cloud** is fastest and uses a free account. **Docker** is what we used.
+
+### Cloud
+
+1. [Sign up for a free Flagsmith account](https://app.flagsmith.com/signup).
+2. Create an organisation and a project named `code-flow`.
+3. Go to **Organisation Settings > API Access** and create an Organisation API key.
+4. Open **Development > SDK Keys** and copy the **Client-side Environment Key**.
+
+### Docker
+
+1. Install Docker Compose and OpenSSL. For a fresh installation, run these commands from the repo root to create `flagsmith/.env` and fill its secrets. Keep the existing file if you've already set up Flagsmith.
+
+   ```sh
+   cp flagsmith/.env.example flagsmith/.env
+   printf 'FLAGSMITH_PORT=8000\nPOSTGRES_PASSWORD=%s\nDJANGO_SECRET_KEY=%s\nWAREHOUSE_CREDENTIALS_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > flagsmith/.env
+   ```
+
+2. Start Flagsmith.
+
+   ```sh
+   docker compose -f flagsmith/compose.yaml up -d --wait
+   ```
+
+3. Open <http://localhost:8000/> and create an account, an organisation and a project named `code-flow`.
+4. Go to **Organisation Settings > API Access** and create an Organisation API key.
+
+### Fill these in `.env`
+
+Follow the [local prerequisites and installation steps](DEVELOPING.md#run-locally) if you're setting up code-flow for the first time. If the repo-root `.env` is missing, copy `.env.example` to `.env`.
+
+| Variable | Cloud value | Docker value | Where to get it |
+| --- | --- | --- | --- |
+| `FLAGSMITH_API_URL` | `https://api.flagsmith.com/api/v1/` | `http://localhost:8000/api/v1/` | Use the URL shown here. |
+| `FLAGSMITH_ADMIN_API_KEY` | Your Organisation API key | Same | **Organisation Settings > API Access** |
+| `VITE_FLAGSMITH_API_URL` | `https://edge.api.flagsmith.com/api/v1/` | `http://localhost:8000/api/v1/` | Use the URL shown here. |
+| `VITE_CODEFLOW_FLAGSMITH_ENV_KEY` | Development client-side key | Same | **Development > SDK Keys** |
+
+The setup commands write `CODEFLOW_FLAGSMITH_ENV_KEY`, `CODEFLOW_FLAGSMITH_SERVER_KEY`, `CODEFLOW_SIM_FLAGSMITH_ENV_KEY` and `CODEFLOW_SIM_ENVIRONMENT` for you.
+
+### Load the flags and run the app
+
+From the repo root, run:
+
+```sh
+make flagsmith-setup
+make flagsmith-setup-sim
+make flagsmith-setup-app-flow
+```
+
+Production setup replaces `VITE_CODEFLOW_FLAGSMITH_ENV_KEY` with the Production key. In the repo-root `.env`, copy the value of `CODEFLOW_SIM_FLAGSMITH_ENV_KEY` to `VITE_CODEFLOW_FLAGSMITH_ENV_KEY` to switch the browser back to Development.
+
+```sh
+make dev
+```
+
+Open <http://localhost:5173/?reviewer=test-1>. Try `test-2`, `test-3` and more IDs to see the designs. Different IDs can land in the same design.
+
+Want the hosted site to use Flagsmith too? Set `VITE_FLAGSMITH_API_URL` and `VITE_CODEFLOW_FLAGSMITH_ENV_KEY` in the Cloudflare Pages build, and `CODEFLOW_FLAGSMITH_SERVER_KEY` and `FLAGSMITH_API_URL` on Render. Hosted deployments need Flagsmith Cloud or a public Flagsmith URL. [Deploy guide](DEPLOY.md)
+
+## Details
+
 This guide creates the flags and connects code-flow so you can try its three reviewer flows.
 Allow about 10-15 minutes.
 
-## Choose Cloud or Docker
+### Choose Cloud or Docker
 
 | | Flagsmith Cloud | Self-hosted with Docker |
 | --- | --- | --- |
@@ -16,7 +80,7 @@ Choose Cloud to try the app quickly. Choose Docker to replay the experiments.
 The Docker setup and app checks were verified on 29 Nov 2026 against a fresh
 Flagsmith 2.295.2 instance on port 8001. Commands below use port 8000 by default.
 
-## Why we run Flagsmith ourselves
+### Why we run Flagsmith ourselves
 
 The experiments sent about 400,000 simulated reviewers (about 4 lakh)
 through Flagsmith and made over 1.2 million flag requests, about 25 times
@@ -30,7 +94,7 @@ Free organisations (Cloud Free and the open-source self-hosted edition) are
 limited to one project. If you try a second one, the dashboard shows
 **Create additional projects** with an **Enterprise** badge.
 
-## The flags
+### The flags
 
 There are 20 flags and no segments. Splits use multivariate weights set per
 environment. These are the experiment starting points that the setup script
@@ -69,7 +133,7 @@ feature export format from **Project Settings > Export**. They were exported
 from a fresh Flagsmith 2.295.2 after running `scripts/flagsmith_setup.py`, then
 pretty-printed.
 
-## Path A: Flagsmith Cloud
+### Path A: Flagsmith Cloud
 
 The Cloud details below still need confirmation against a real Cloud account.
 They are kept together here so they are easy to correct.
@@ -97,7 +161,7 @@ They are kept together here so they are easy to correct.
 
 3. Continue to [Load the flags](#load-the-flags).
 
-## Path B: Self-hosted with Docker
+### Path B: Self-hosted with Docker
 
 1. Install Docker with Docker Compose and OpenSSL. Run all commands from the
    repository root. Copy the supplied secrets template:
@@ -173,12 +237,12 @@ docker compose -f flagsmith/compose.yaml down
 
 Adding `-v` to that command deletes all Flagsmith data.
 
-## Load the flags
+### Load the flags
 
 Choose Option 1 to try the app. Choose Option 2 to replay experiments.
 Use Option 2 from the start if you plan to run the experiment scripts.
 
-### Option 1: Import the files (no code)
+#### Option 1: Import the files (no code)
 
 1. Open **Project Settings > Import > Flagsmith**.
    Set **Environment** to **Development**. Under **Merge Strategy**, choose
@@ -223,7 +287,7 @@ and variant keys. The web app does not need them. The experiment script
 flags with Option 2 instead. Running setup after an import does not repair
 the imported variant keys.
 
-### Option 2: Run the setup script
+#### Option 2: Run the setup script
 
 1. Open **Organisation Settings > API Access > Create API Key**. Set **Name**
    to `code-flow setup`, then choose **Create**.
@@ -233,8 +297,8 @@ the imported variant keys.
    This creates an organisation API key for the setup script. The key is
    shown once under **Save your new API key**. Save it locally.
 
-2. If you have not set up code-flow locally, follow the README's
-   [Run locally](../README.md#run-locally) prerequisites and installation steps.
+2. If you have not set up code-flow locally, follow the
+   [Run locally](DEVELOPING.md#run-locally) prerequisites and installation steps.
    If the repo-root `.env` does not exist, copy `.env.example` to `.env`.
    In that repo-root `.env`, set the Admin API URL and key:
 
@@ -280,7 +344,7 @@ the imported variant keys.
    the Development key: copy the value of `CODEFLOW_SIM_FLAGSMITH_ENV_KEY`.
    The Production setup command wrote a Production key there.
 
-## Connect code-flow and check it works
+### Connect code-flow and check it works
 
 1. In the dashboard, select **Development** in the left menu, then open
    **SDK Keys**. Copy the **Client-side Environment Key**.
@@ -289,7 +353,7 @@ the imported variant keys.
 
    Copy your own Development client-side key from this page.
 
-2. Complete the README's [Run locally](../README.md#run-locally) prerequisites
+2. Complete the [Run locally](DEVELOPING.md#run-locally) prerequisites
    and installation steps if needed. In the repo-root `.env`, set:
 
    ```dotenv
@@ -334,7 +398,7 @@ the imported variant keys.
    The same IDs can land in different flows on another Flagsmith instance,
    because Flagsmith assigns variants per instance. Try a few IDs.
 
-   Across 600 reviewer IDs on our fresh instance, `app_flow` split into
+   Across 600 IDs for simulated reviewers on our fresh instance, `app_flow` split into
    `a` 35%, `b` 34%, and `c` 31%, against targets of 34/33/33.
    Every `ui_*` flag returned `flow`. A sample does not need to match the
    target percentages exactly.
@@ -342,15 +406,15 @@ the imported variant keys.
 With the Production key, the app shows the earlier UI because `app_flow` is
 off in Production.
 
-## What does not carry over
+### What does not carry over
 
 Our past experiment results, identities, and events stay in our own Flagsmith.
 A new project starts with the flags only. To run experiments, use Option 2,
-then follow the README's
-[Replay the experiments in Development](../README.md#replay-the-experiments-in-development)
+then follow
+[Replay the experiments in Development](DEVELOPING.md#replay-the-experiments-in-development)
 and [APP_FLOW_BUILD.md](APP_FLOW_BUILD.md).
 
-## Troubleshooting
+### Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
