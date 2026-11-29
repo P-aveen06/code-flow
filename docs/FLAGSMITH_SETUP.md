@@ -18,8 +18,8 @@ Flagsmith 2.295.2 instance on port 8001. Commands below use port 8000 by default
 
 ## Why we run Flagsmith ourselves
 
-The experiments sent about 128,500 simulated reviewers (about 1.3 lakh)
-through Flagsmith and made over 330,000 flag requests, more than six times
+The experiments sent about 400,000 simulated reviewers (about 4 lakh)
+through Flagsmith and made over 1.2 million flag requests, about 25 times
 the 50,000 requests a month of Flagsmith Cloud's Free plan (which also allows
 up to 100,000 users in experiments). So we run Flagsmith 2.295.2 ourselves in
 Docker, with Experimentation turned on. Cloud is fine for trying the app;
