@@ -307,3 +307,25 @@ Add `--steps DIR` to `build_charts.py`. For each chosen chart and theme it write
 - faceoff: frame 1 rows and strips only, frame 2 with results (only when the face-off has run).
 
 Also add `--svg`: save each chart as an SVG next to its PNG with text kept as paths (`svg.fonttype = "path"`), and give the main parts stable ids with `set_gid` so they can be animated: `row-03` (ladder), `col-07`, `node-b-07`, `line-a-06-07` (bump), `tile-b-04` (lane, round), `strip-c` and `arm-c` (face-off), `title`, `legend`, `footer`. Do not commit the step frames or SVGs; `docs/charts/` keeps only the PNGs.
+
+## README changes for part 2 (exact text)
+
+Right before the line that starts `**Flow A (Guided) is the pick**`, insert:
+
+```markdown
+**Swap stacking, running now.** Three lanes run in parallel, each in its own
+Flagsmith environment and each starting from one whole flow. Every round tries
+the other two flows' version of one piece, and a swap stays only when Flagsmith
+is at least 95% sure it beats the lane's own piece. The three mixed flows then
+meet in a face-off.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-lanes-dark.png">
+  <img alt="Three swap-stacking lanes, one per starting flow, with one tile per piece showing whose version each lane kept: lane A kept Guided's pieces except Workbench's sign-in, and lanes B and C took Guided's flow view" src="docs/charts/swap-lanes.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/swap-faceoff-dark.png">
+  <img alt="The three mixed flows side by side, each with the pieces its lane kept; the face-off result appears here once it has run" src="docs/charts/swap-faceoff.png">
+</picture>
+```
