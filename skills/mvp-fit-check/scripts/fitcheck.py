@@ -7,6 +7,7 @@ import argparse
 import json
 import shutil
 import sys
+from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
@@ -14,9 +15,18 @@ from uuid import uuid4
 from lib.config import ARMS, Config, load
 from lib.evidence import native_results, simulate, simulate_remote, snapshot
 from lib.flagsmith_admin import Admin, settings
-from lib.method import PHASES, budget, bundle_history, outcome, plan
+from lib.method import (
+    PHASES,
+    budget,
+    bundle_history,
+    counts,
+    gap_persists,
+    outcome,
+    plan,
+)
 from lib.report import LABELS, metric_table, write_report
-from lib.runlog import RunLog, now
+from lib.runlog import RunLog, now, timestamp
+from lib.stats import sample_problem
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -53,6 +63,11 @@ def parse() -> argparse.Namespace:
         "--live",
         action="store_true",
         help="use observed app traffic instead of simulated traffic",
+    )
+    common.add_argument(
+        "--confirm-remote",
+        action="store_true",
+        help="confirm the named Flagsmith project and environment for this remote write",
     )
     parser = argparse.ArgumentParser(description=__doc__, parents=[common])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -105,16 +120,23 @@ def parse() -> argparse.Namespace:
     pin.add_argument("--lane", type=str.lower, choices=ARMS, required=True)
     pin.add_argument("--piece", required=True)
     pin.add_argument("--value", choices=ARMS, required=True)
+    results.add_argument(
+        "--abort",
+        action="store_true",
+        help="close an interrupted round without a decision",
+    )
     report = add("report", "write the verdict and supporting round evidence")
     report.add_argument("--output", type=Path, default=Path("mvp-fit-report.md"))
 
     args = parser.parse_args()
+    args.explicit_environment = hasattr(args, "environment")
     defaults = {
         "config": Path("fitcheck.yaml"),
         "run_dir": Path(".runs/mvp-fit-check"),
         "environment": "Development",
         "dry_run": False,
         "live": False,
+        "confirm_remote": False,
         "env_file": Path(".env"),
     }
     for key, value in defaults.items():
@@ -122,9 +144,23 @@ def parse() -> argparse.Namespace:
             setattr(args, key, value)
     if args.live and args.dry_run:
         parser.error("--live and --dry-run are mutually exclusive.")
+    if args.command in ("run", "budget") and args.live and args.n is not None:
+        parser.error("Set live sample sizes in fitcheck.yaml before the bundle round.")
     if args.command == "run" and args.local_results and not args.live:
         parser.error("--local-results requires --live.")
     if args.command == "results":
+        if args.abort and (
+            args.dry_run
+            or args.snapshot
+            or args.refresh
+            or args.finalize
+            or args.stop_enrollment
+        ):
+            parser.error("Use --abort by itself on a remote round.")
+        if args.dry_run and (args.refresh or args.finalize):
+            parser.error(
+                "Offline rehearsal rounds finalize automatically and cannot be refreshed."
+            )
         if args.snapshot and (not args.live or args.refresh):
             parser.error(
                 "--snapshot requires --live and cannot be used with --refresh."
@@ -134,6 +170,25 @@ def parse() -> argparse.Namespace:
                 "Use --stop-enrollment with --live in a separate call before --finalize."
             )
     return args
+
+
+def authorize_write(args: argparse.Namespace, config: Config) -> None:
+    mutates = args.command in ("setup", "run", "pin") or (
+        args.command == "results"
+        and (args.refresh or args.finalize or args.stop_enrollment or args.abort)
+    )
+    if args.dry_run or not mutates:
+        return
+    if not args.explicit_environment or not args.confirm_remote:
+        raise ValueError(
+            f"Confirm the remote operation on {config.project} with an explicit --environment and --confirm-remote."
+        )
+    if (
+        args.environment.casefold() == "production"
+        and not args.live
+        and args.command != "setup"
+    ):
+        raise ValueError("Run SDK simulations in a test environment.")
 
 
 def remote(
@@ -187,6 +242,17 @@ def run_round(
     with log.lock(lane):
         rows = log.rounds()
         row = plan(config, rows, phase, piece, lane, args.n)
+        if args.live:
+            if any("evidence_mode" not in previous for previous in rows):
+                raise ValueError("Start a fresh live run with a locked live plan.")
+            live = config.live
+            sample_key = row["id"] if phase == "confirm" else phase
+            row.update(
+                n=live.samples[sample_key],
+                meaningful_lift=live.meaningful_lift,
+                conversion_window_seconds=live.conversion_window_seconds,
+                evidence_mode="app" if args.local_results else "native",
+            )
         # Repeatable dry runs, distinct identities for every independently sampled remote round.
         suffix = row["id"] if args.dry_run else uuid4().hex[:12]
         row.update(
@@ -207,8 +273,6 @@ def run_round(
             key = f"FLAGSMITH_ENV_KEY_{lane.upper()}"
             if not args.live and not credentials.get(key):
                 raise ValueError(f"Set {key} before starting an SDK simulation.")
-            if not args.live and args.environment.casefold() == "production":
-                raise ValueError("Send simulated SDK traffic to a test environment.")
             scope = sha256(
                 f"{admin.base}:{admin.project_path}:{args.environment.casefold()}".encode()
             ).hexdigest()
@@ -228,14 +292,14 @@ def run_round(
                 row,
                 log.save,
                 require_native=args.live and not args.local_results,
+                app_results=args.local_results,
             )
-            row["status"] = "collecting"
-            log.save(row)
             if not args.live:
                 row.update(
                     outcomes=simulate_remote(config, row, admin, credentials),
                     evidence="local simulated SDK event counts",
                 )
+            row["status"] = "collecting"
         if row["status"] == "final":
             row["decision"] = outcome(row, config.seed)
         log.save(row)
@@ -264,7 +328,8 @@ def pin(
             print(f"Lane {lane.upper()} already records {piece} = {value}.")
             return
         if any(
-            later["lane"] == lane and later["started"] > row["started"]
+            (later["lane"] == lane or later["phase"] == "faceoff")
+            and later["started"] > row["started"]
             for later in log.rounds()
         ):
             raise ValueError("Only the most recent swap in a lane can be pinned.")
@@ -286,6 +351,8 @@ def dry_pipeline(args: argparse.Namespace, config: Config, log: RunLog) -> None:
     def perform(phase: str, piece=None, lane="a") -> dict:
         row = run_round(args, config, log, phase, piece, lane)
         print(f"{row['id']}: {row['n']:,} simulated visitors")
+        if phase == "ablate":
+            return {"winner": gap_persists(row, config.seed)}
         return outcome(row, config.seed)
 
     pick = perform("bundle")
@@ -316,16 +383,41 @@ def results(args: argparse.Namespace, config: Config, log: RunLog) -> None:
     initial = log.get(args.round_id)
     with log.lock(initial["lane"]):
         row = log.get(args.round_id)
+        if args.abort:
+            if row["status"] in ("final", "closing", "aborted"):
+                raise ValueError(
+                    "Abort requires an open round before its decision is frozen."
+                )
+            admin, environment, _ = remote(args, config, row["lane"])
+            verify_target(admin, environment, row)
+            admin.finish(environment, row, recover=True)
+            row.update(status="aborted", aborted=now())
+            log.save(row)
+            print(
+                "Round aborted. Keep this history and use a fresh --run-dir and cohort."
+            )
+            return
+        if row["status"] == "aborted":
+            raise ValueError(
+                "This round was aborted. Use a fresh --run-dir and cohort."
+            )
         if row["status"] == "final":
             if args.snapshot or args.refresh or args.stop_enrollment:
                 raise ValueError("This round is finalized. Its evidence is frozen.")
         elif row["status"] == "starting":
             raise ValueError(
-                "Setup of this round was interrupted. Inspect the environment before retrying."
+                "This round did not finish starting or sending traffic. Inspect the environment, then use results --abort."
             )
         elif not args.dry_run:
             read_remote(args, config, log, row)
-    if row.get("outcomes"):
+    if row["status"] == "final" and row.get("outcomes"):
+        print(metric_table(config, row))
+    elif args.live:
+        exposures = row.get("exposures_seen", 0)
+        print(
+            f"Round {row['id']} ({row['cohort']}) · {row['status']}. Recorded exposures: {exposures:,}. Decisions remain sealed until finalization."
+        )
+    elif row.get("outcomes"):
         print(metric_table(config, row))
     else:
         print(
@@ -348,31 +440,30 @@ def read_remote(
 ) -> None:
     admin, environment, _ = remote(args, config, row["lane"])
     verify_target(admin, environment, row)
-    if args.stop_enrollment:
-        admin.stop_enrollment(environment, row)
-        row["enrollment_stopped"] = True
-        log.save(row)
-    if args.snapshot:
-        row.update(
-            outcomes=snapshot(config, row, args.snapshot),
-            native={},
-            evidence="app cohort export",
-        )
-    elif row.get("experiment") is not None:
+    if row["status"] == "closing":
+        if not args.finalize or args.snapshot or args.refresh:
+            raise ValueError(
+                "Retry results --finalize to close the round with the frozen evidence."
+            )
+        finish_round(admin, environment, log, row)
+        return
+    if args.live:
+        read_live(args, config, log, row, admin, environment)
+        return
+    if row.get("experiment") is not None:
         native = native_results(config, admin, environment, row, args.refresh)
         if native:
             values, inference = native
             current = row.get("outcomes")
             # The full SDK simulation is known locally. Partial ingestion must not replace it.
             matches = current is not None and all(
-                (values[arm]["n"], values[arm]["success"])
-                == (current[arm]["n"], current[arm]["success"])
+                all(
+                    values[arm][key] == current[arm][key]
+                    for key in ("n", "success", "steps")
+                )
                 for arm in ARMS
             )
-            if args.live or matches:
-                for arm in ARMS:
-                    if matches and not values[arm]["steps"]:
-                        values[arm]["steps"] = current[arm]["steps"]
+            if matches:
                 row.update(
                     outcomes=values,
                     native=inference,
@@ -382,18 +473,85 @@ def read_remote(
         raise ValueError("This round has no native Flagsmith experiment to refresh.")
     log.save(row)
     if args.finalize:
-        exposures = sum(item["n"] for item in row.get("outcomes", {}).values())
-        if exposures < row["n"]:
+        freeze_round(config, log, row, admin, environment)
+
+
+def read_live(
+    args, config: Config, log: RunLog, row: dict, admin: Admin, environment: dict
+) -> None:
+    mode = row.get("evidence_mode")
+    if mode is None:
+        raise ValueError(
+            "This round predates the locked live plan. Reconcile it with results --abort."
+        )
+    if args.snapshot and mode != "app":
+        raise ValueError(
+            "This round uses native evidence. A snapshot belongs to a --local-results round."
+        )
+    if args.refresh and mode != "native":
+        raise ValueError(
+            "This round uses app telemetry. Supply its cohort export with --snapshot."
+        )
+    cutoff = None
+    if args.finalize:
+        if not (stopped := row.get("enrollment_stopped_at")):
+            raise ValueError("Stop enrollment before finalizing.")
+        cutoff = timestamp(stopped) + timedelta(
+            seconds=row["conversion_window_seconds"]
+        )
+        if timestamp(now()) < cutoff:
             raise ValueError(
-                f"Recorded {exposures:,} of {row['n']:,} planned exposures. Continue collecting or use a new run plan."
+                f"Conversion window ends at {cutoff.isoformat()}. Finalize after it closes."
             )
-        if args.live and not row.get("enrollment_stopped"):
-            raise ValueError(
-                "Stop enrollment and let the configured conversion window close before finalizing."
-            )
-        admin.finish(environment, row)
-        row.update(status="final", finalized=now(), decision=outcome(row, config.seed))
+    result = None
+    evidence = "Flagsmith Experimentation"
+    if mode == "native":
+        result = native_results(
+            config, admin, environment, row, args.refresh, cutoff=cutoff
+        )
+    elif args.snapshot:
+        result = snapshot(config, row, args.snapshot, cutoff=cutoff), {}
+        evidence = "app cohort export"
+    if result:
+        values, inference = result
+        row["exposures_seen"] = sum(item["n"] for item in values.values())
         log.save(row)
+    if args.stop_enrollment and not row.get("enrollment_stopped_at"):
+        if row.get("exposures_seen", 0) < row["n"]:
+            raise ValueError(
+                "Enrollment is below its planned sample. Check exposures first, or use --abort."
+            )
+        admin.stop_enrollment(environment, row)
+        row["enrollment_stopped_at"] = now()
+        log.save(row)
+    if args.finalize:
+        if not result:
+            raise ValueError(
+                "Fresh evidence is pending. Supply a post-window snapshot or refresh the native results."
+            )
+        row.update(outcomes=values, native=inference, evidence=evidence)
+        freeze_round(config, log, row, admin, environment)
+
+
+def freeze_round(
+    config: Config, log: RunLog, row: dict, admin: Admin, environment: dict
+) -> None:
+    if not row.get("outcomes"):
+        raise ValueError("No cohort evidence is available.")
+    if problem := sample_problem(counts(row), row["n"], row["weights"]):
+        raise ValueError(
+            problem
+            + " Continue collecting or abort this round if it cannot be reconciled."
+        )
+    row.update(status="closing", decision=outcome(row, config.seed))
+    log.save(row)
+    finish_round(admin, environment, log, row)
+
+
+def finish_round(admin: Admin, environment: dict, log: RunLog, row: dict) -> None:
+    admin.finish(environment, row)
+    row.update(status="final", finalized=now())
+    log.save(row)
 
 
 def main(args: argparse.Namespace) -> None:
@@ -409,10 +567,20 @@ def main(args: argparse.Namespace) -> None:
         )
         return
     config = load(args.config)
+    authorize_write(args, config)
+    if args.live and args.command in ("run", "budget") and config.live is None:
+        raise ValueError(
+            "Define the live plan in fitcheck.yaml before running or budgeting live traffic."
+        )
     source = "dry-run" if args.dry_run else ("live" if args.live else "sdk-sim")
     log = RunLog(args.run_dir, config.digest, source)
     if args.command == "budget":
-        visitors, requests = budget(len(config.pieces), args.phase, args.n)
+        visitors, requests = budget(
+            len(config.pieces),
+            args.phase,
+            args.n,
+            config.live.samples if args.live else None,
+        )
         print(
             f"Maximum planned sample: {visitors:,} {'observed' if args.live else 'simulated'} visitors."
         )

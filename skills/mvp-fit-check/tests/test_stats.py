@@ -39,3 +39,17 @@ def test_equal_arms_keep_control():
     result = decision(counts, 7, {}, "b", False)
     assert result["winner"] is None
     assert result["retained"] == "b"
+
+
+def test_live_lead_requires_meaningful_absolute_improvement():
+    counts = {
+        "a": Count(100_000, 49_000),
+        "b": Count(100_000, 50_000),
+        "c": Count(100_000, 40_000),
+    }
+    assert decision(counts, 7, {}, "a", True)["winner"] == "b"
+    assert decision(counts, 7, {}, "a", True, meaningful_lift=0.02)["winner"] is None
+    counts["a"] = counts["b"]
+    assert (
+        decision(counts, 7, {"b": {"chance_to_win": 0.01}}, "a", True)["winner"] is None
+    )

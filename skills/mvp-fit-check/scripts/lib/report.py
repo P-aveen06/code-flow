@@ -3,16 +3,20 @@
 from pathlib import Path
 from string import Template
 
-from .config import ARMS, Config
-from .method import CONFIRM, bundle_history, counts, outcome
+from .config import ARMS, CONFIRM, SAMPLES, Config
+from .method import bundle_history, counts, gap_persists, outcome
 from .runlog import write_atomic
-from .stats import THRESHOLD, chance, lift
+from .stats import THRESHOLD, chance, lift, sample_problem
 
 LABELS = {
     "dry-run": "Simulated (offline assumptions)",
     "sdk-sim": "Simulated (Flagsmith SDK and configured assumptions)",
     "live": "Live (observed eligible visitors)",
 }
+
+
+def plain(text: str) -> str:
+    return text.translate({ord(char): f"&#{ord(char)};" for char in "&<>[]()|`*_#\\"})
 
 
 def percent(value: float | None, *, signed: bool = False) -> str:
@@ -52,6 +56,10 @@ def metric_table(config: Config, row: dict) -> str:
     pick = outcome(row, config.seed)
     if row["status"] != "final":
         decision = "Provisional. Complete this round before advancing."
+    elif row["phase"] == "ablate" and row.get("tracked_pair"):
+        leader, runner = row["tracked_pair"]
+        state = "persists" if gap_persists(row, config.seed) else "no longer qualifies"
+        decision = f"The tracked gap {leader.upper()} minus {runner.upper()} {state}."
     elif pick["winner"]:
         decision = f"Selected {pick['winner'].upper()} under the round's decision rule."
     else:
@@ -98,11 +106,26 @@ def faceoff(config: Config, row: dict) -> dict:
     number = counts(row)[arm]
     table, failures, known = funnel(config, row, arm)
     probability = chance(number, config.target, config.seed)
-    if number.rate is None:
+    sampling = sample_problem(
+        counts(row), max(row["n"], SAMPLES["faceoff"]), row["weights"]
+    )
+    if row.get("source") == "live" and not row.get("enrollment_stopped_at"):
+        sampling = "The live face-off has no recorded conversion-window close."
+    duplicate = pick["winner"] and any(
+        mix == row["mixes"][arm] for other, mix in row["mixes"].items() if other != arm
+    )
+    if number.rate is None or (row.get("source") == "live" and sampling):
         verdict = "Pending"
     elif number.rate < config.target:
         verdict = "Not yet"
-    elif pick["winner"] and probability >= THRESHOLD and known and not failures:
+    elif (
+        pick["winner"]
+        and probability >= THRESHOLD
+        and known
+        and not failures
+        and not sampling
+        and not duplicate
+    ):
         verdict = "Fit"
     else:
         verdict = "Close"
@@ -115,6 +138,8 @@ def faceoff(config: Config, row: dict) -> dict:
         "table": table,
         "failures": failures,
         "known": known,
+        "sampling": sampling,
+        "duplicate": duplicate,
     }
 
 
@@ -222,6 +247,12 @@ def write_report(
             "",
             *result["table"],
         ]
+        if result["sampling"]:
+            decision_lines.extend(["", result["sampling"]])
+        if result["duplicate"]:
+            decision_lines.extend(
+                ["", "Another arm tested the same mix as the selected arm."]
+            )
         if result["failures"]:
             decision_lines.extend(
                 [
@@ -241,7 +272,7 @@ def write_report(
             values = []
             for lane in ARMS:
                 version = final["mixes"][lane][piece]
-                detail = variants.get(version, "").replace("|", "&#124;")
+                detail = plain(variants.get(version, ""))
                 values.append(f"`{version}` {detail}".strip())
             mix.append(f"| `{piece}` | " + " | ".join(values) + " |")
     trail = []
@@ -256,10 +287,15 @@ def write_report(
         if row.get("pin"):
             trail.append(f"Recorded pin: `{row['piece']}` → `{row['pin']}`.")
         trail.append("")
-        if row.get("outcomes"):
+        if row.get("outcomes") and (source != "live" or row["status"] == "final"):
             trail.append(metric_table(config, row))
         else:
-            trail.append(f"State: {row['status']}. Evidence is pending.")
+            detail = (
+                f" Recorded exposures: {row['exposures_seen']:,}."
+                if "exposures_seen" in row
+                else ""
+            )
+            trail.append(f"State: {row['status']}.{detail}")
         trail.append("")
     caveats = [
         (
@@ -284,8 +320,19 @@ def write_report(
                 ),
             ]
         )
+    if source == "live" and config.live:
+        caveats.extend(
+            [
+                "",
+                (
+                    f"Eligible exposure: {plain(config.live.eligibility)}. Completion: {plain(config.live.completion)}. "
+                    f"Conversion window: {config.live.conversion_window_seconds:,} seconds. "
+                    f"Minimum meaningful absolute lift: {percent(config.live.meaningful_lift)}."
+                ),
+            ]
+        )
     replacements = {
-        "title": config.name,
+        "title": plain(config.name),
         "traffic": LABELS[source],
         "bar": f"`{config.success_event}` completion ≥ {percent(config.target)}. "
         f"Each step's conditional drop-off ≤ {percent(config.max_dropoff)}.",

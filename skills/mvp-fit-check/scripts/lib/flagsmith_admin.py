@@ -60,6 +60,17 @@ def api_base(value: str, *, sdk: bool = False) -> str:
     return value.rstrip("/") + "/"
 
 
+def plan_data(row: dict) -> dict:
+    experiment = row.get("experiment")
+    return {
+        "round": row["cohort"],
+        "arms": row["mixes"],
+        "experiment": experiment is not None,
+        "experiment_id": experiment,
+        "source": row["source"],
+    }
+
+
 class Admin:
     def __init__(self, config: Config, env: dict[str, str]):
         if not (token := env.get("FLAGSMITH_ADMIN_TOKEN")):
@@ -367,7 +378,13 @@ class Admin:
         return f"{self.env_path(environment)}experiments/{row['experiment']}/"
 
     def start(
-        self, environment: dict, row: dict, save, *, require_native: bool
+        self,
+        environment: dict,
+        row: dict,
+        save,
+        *,
+        require_native: bool,
+        app_results: bool = False,
     ) -> None:
         features = self.features()
         enabled = self.assert_idle(environment, features[self.config.flow_flag])
@@ -391,19 +408,14 @@ class Admin:
             if row["phase"] == "swap" and piece != row["piece"]:
                 value = row["mixes"][row["control"]][piece]
             self.set_flag(environment, features[self.config.piece_flag(piece)], value)
-        if enabled:
+        if enabled and not app_results:
             row["experiment"] = self.native_start(environment, flow, row, weights)
             save(row)
             self.call("POST", f"{self.experiment_path(environment, row)}start/", {})
         self.set_flag(environment, plan, self.payload(row))
 
     def payload(self, row: dict) -> str:
-        payload = {
-            "round": row["cohort"],
-            "arms": row["mixes"],
-            "experiment": row.get("experiment") is not None,
-        }
-        return json.dumps(payload, separators=(",", ":"))
+        return json.dumps(plan_data(row), separators=(",", ":"))
 
     def flag_state(self, environment: dict, feature: dict) -> dict:
         states = self.list(
@@ -416,12 +428,30 @@ class Admin:
     def stop_enrollment(self, environment: dict, row: dict) -> None:
         plan = self.features()[self.config.plan_flag]
         state = self.flag_state(environment, plan)
-        if state["enabled"] and state["feature_state_value"] != self.payload(row):
-            raise ValueError("A different cohort is active in this environment.")
+        if state["enabled"]:
+            active = state["feature_state_value"]
+            if (
+                not isinstance(active, str)
+                or json.loads(active).get("round") != row["cohort"]
+            ):
+                raise ValueError("A different cohort is active in this environment.")
         self.set_flag(environment, plan, "{}", enabled=False)
 
-    def finish(self, environment: dict, row: dict) -> None:
+    def finish(self, environment: dict, row: dict, *, recover: bool = False) -> None:
         self.stop_enrollment(environment, row)
+        if recover and row.get("experiment") is None:
+            flow = self.features()[self.config.flow_flag]
+            matches = [
+                exp
+                for exp in self.experiment_api(environment) or []
+                if exp["feature"]["id"] == flow["id"] and exp["name"] == row["cohort"]
+            ]
+            if len(matches) > 1:
+                raise ValueError(
+                    "Inspect the matching native experiments before closing this round."
+                )
+            if matches:
+                row["experiment"] = matches[0]["id"]
         if row.get("experiment") is not None:
             path = self.experiment_path(environment, row)
             experiment = self.call("GET", path)
