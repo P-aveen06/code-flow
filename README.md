@@ -20,11 +20,15 @@ Git for your code's flow: see how your app's modules and calls change, commit by
 
 ## The problem
 
-AI writes a lot of code fast. Reviewing it line by line is slow, and leads, architects and reviewers lose track of how the app works. Humans should own the big picture, including which modules exist and what calls what. AI can write the lines.
+AI now writes huge amounts of code. Reviewing it line by line is slow, and the wider team (leads, architects, PR reviewers) loses track of how the app actually works / changed by that point in time. Humans should own the high-level design: which modules exist, what calls what, and how the logic flows. The line-by-line detail can be left to AI. This is flow quality check tool while merging the PR.
 
 ## The solution
 
-Sign in with GitHub and pick a repo to see how its Python modules and functions call each other. code-flow saves a snapshot for each commit so you can switch commits or branches and see what changed. A 1,000-line change can become a few boxes and arrows. Share one link so leads can see the change without asking the developer for a walkthrough.
+Getting started with CodeFlow is simple. Connect your GitHub account, select a repository, and instantly visualize how your application works—from high-level modules down to individual functions. Python and TypeScript are currently supported in preview.
+
+CodeFlow keeps a snapshot for every commit, so you can switch between commits or branches and see exactly how the flow changed. A 1,000-line code change shows up as a few changed boxes and arrows you can understand in seconds.
+
+Unlike traditional one-time repository analyzers, CodeFlow continuously stays in sync with every commit on your selected branch, ensuring your application flow is always up to date.
 
 ![code-flow landing page with a preview of the Flagsmith demo](docs/screenshots/landing.png)
 
