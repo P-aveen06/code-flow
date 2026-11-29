@@ -13,7 +13,7 @@ Git for your code's flow: see how your app's modules and calls change, commit by
 
 - [Live demo](https://code-flow.pages.dev). The API sleeps when idle, so the first load can take a minute. The live site is not connected to Flagsmith, so it shows the default design. To see the experiments, connect your own Flagsmith with the setup guide below.
 - [API](https://code-flow-api-y9k1.onrender.com)
-- Demo video: (link coming soon)
+- [Demo video](https://drive.google.com/file/d/1vuRYAQ9qKBGLaP8BQ5FTymaznB70o8tP/view?usp=sharing)
 - [Flagsmith setup (Cloud or Docker, 10 minutes)](docs/FLAGSMITH_SETUP.md)
 - [Run it locally](docs/DEVELOPING.md)
 - [MVP Fit Check skill](skills/mvp-fit-check)
