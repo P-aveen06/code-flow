@@ -119,10 +119,9 @@
       "family": "app_flow",
       "name": "Swap stacking",
       "question": "3 lanes in parallel: can another flow's piece improve a flow?",
-      "reviewers": "from_swap",
-      "outcome": null,
-      "status": "running",
-      "planned_reviewers": 330000
+      "reviewers": 180000,
+      "outcome": "Guided's flow view won in both other lanes. Lane A took Workbench's sign-in.",
+      "status": "done"
     },
     {
       "id": "faceoff",

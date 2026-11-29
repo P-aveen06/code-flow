@@ -421,3 +421,16 @@ In the section "## The experiment journey", put this picture right after the par
   <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" src="docs/charts/method-map.png">
 </picture>
 ```
+
+---
+
+# Part 4: final lane data (29 Nov, 07:45 UTC)
+
+All 33 lane rounds are in experiments.json. Lanes B and C ran rounds 1–5 one at a time, then rounds 6–11 as ONE combined round per lane (six pieces split at once, each its own Flagsmith experiment, 10,000 reviewers), in clean environments "Lane B2" / "Lane C2". Those rounds carry `"combined": true`, an `environment`, and share one `round` label.
+
+Changes:
+- `swap_reviewers`: count each distinct `round` label once (B's and C's combined rounds count 10,000 each). If the ladder row has an explicit number in `reviewers` (it now says 180,000: lane A 110,000, lanes B and C 50,000 + 10,000 each; the 20,000 sent into the broken B6/C6 rounds counted nobody), use that instead of computing.
+- Swap lanes chart: over each lane's combined tiles, draw a thin `muted` bracket (1.5 px, 6 px ticks) just above the tiles with "one combined round, 10,000 reviewers" (14 px `muted`) centred on it. Lane subtitles use the lane's `environment` text. Add footer line 3 (y 1054, 15 px `muted`, shrink to fit): `swap_stacking.note`.
+- Method map, panel 4: the same thin bracket over the combined segments of lanes B and C (no text, or "combined" in 13 px if it fits). Lane subtitles use `environment` (shrink to fit the left block).
+- Ladder: the swap stacking row now has `status: done`, no `planned_reviewers`, and an outcome; draw it as a normal done row.
+- Tests: distinct-round counting, the bracket helper (which tile indexes are combined per lane).
