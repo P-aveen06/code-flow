@@ -310,3 +310,130 @@ def test_faceoff_filled_and_partial_rendering(faceoff_data, tmp_path):
         c.fig.canvas.draw()
         plt.close(c.fig)
     assert 'id="arm-a"' in (tmp_path / "filled-light.svg").read_text()
+
+
+def test_method_segments_follow_journey_and_preserve_evidence(data):
+    from chart_data import method_lane_segments, method_mix_segments, method_pieces
+
+    before = copy.deepcopy(data)
+    segments = method_lane_segments(data, "a")
+    assert [s["piece"] for s in segments] == data["method"]["journey_order"]
+    by_piece = {s["piece"]: s for s in segments}
+    assert by_piece["signin_layout"] == {
+        "piece": "signin_layout",
+        "fill": "flow_b",
+        "state": "solid",
+        "ring": True,
+    }
+    assert by_piece["landing_layout"]["state"] == "solid"
+    assert by_piece["landing_layout"]["ring"] is False
+    assert by_piece["font_family"]["state"] == "running"
+    assert by_piece["font_weight"]["state"] == "faded"
+    assert by_piece["font_weight"]["fill"] == "flow_a"
+    for lane in data["swap_stacking"]["lanes"]:
+        source = method_lane_segments(data, lane["id"])
+        mix = method_mix_segments(data, lane["id"])
+        assert mix == [
+            {**s, "state": "faded" if s["state"] == "running" else s["state"]} for s in source
+        ]
+    assert [p["id"] for p in method_pieces(data)] == data["method"]["journey_order"]
+    assert data == before
+
+
+@pytest.mark.parametrize("field", ["journey_order", "key_pieces"])
+def test_method_rejects_unknown_piece(data, field):
+    data["method"][field][0] = "missing"
+    with pytest.raises(ValueError, match=field):
+        validate(data)
+
+
+@pytest.mark.parametrize("change", ["duplicate", "missing"])
+def test_method_requires_complete_journey(data, change):
+    order = data["method"]["journey_order"]
+    if change == "duplicate":
+        order[-1] = order[0]
+    else:
+        order.pop()
+    with pytest.raises(ValueError, match="journey_order"):
+        validate(data)
+
+
+def test_method_rendering_bounds_steps_and_svg(data, faceoff_data):
+    """Keep both themes contained and preserve nested animation groups and winner state."""
+    import io
+    import xml.etree.ElementTree as ET
+
+    pytest.importorskip("matplotlib")
+    import build_charts as charts
+    import matplotlib.pyplot as plt
+    from matplotlib import font_manager
+
+    fonts = {}
+    folder = Path(__file__).resolve().parents[1] / "charts"
+    for path in (folder / "fonts").glob("*.ttf"):
+        key = "Display" if "Display" in path.stem else path.stem.split("-")[-1]
+        fonts[key] = font_manager.FontProperties(fname=str(path))
+
+    def descendants(artist):
+        yield artist
+        if isinstance(artist, charts.SvgGroup):
+            for child in artist.artists:
+                yield from descendants(child)
+
+    pending = copy.deepcopy(data)
+    pending["swap_stacking"]["faceoff"] = None
+    boxes = [
+        (64, 196, 604, 566),
+        (640, 196, 1196, 566),
+        (1232, 196, 1856, 566),
+        (64, 606, 1290, 1000),
+        (1326, 606, 1856, 1000),
+    ]
+    for theme in ("light", "dark"):
+        for step in range(1, 6):
+            c = charts.make_canvas(theme, fonts)
+            charts.method(c, pending, step)
+            c.fig.canvas.draw()
+            groups = {a.get_gid(): a for a in c.ax.get_children() if a.get_gid()}
+            assert {f"panel-{i}" for i in range(1, step + 1)} <= groups.keys()
+            assert f"panel-{step + 1}" not in groups
+            for i in range(1, 5):
+                assert (f"arrow-{i}-{i + 1}" in groups) == (i < step)
+            assert ("footer" in groups) == (step == 5)
+            for i, (x0, y0, x1, y1) in enumerate(boxes[:step], 1):
+                for artist in descendants(groups[f"panel-{i}"]):
+                    if isinstance(artist, charts.Text):
+                        bounds = artist.get_window_extent(c.fig.canvas.get_renderer())
+                        corners = c.ax.transData.inverted().transform(bounds.get_points())
+                        assert corners[:, 0].min() >= x0
+                        assert corners[:, 0].max() <= x1
+                        assert corners[:, 1].min() >= y0
+                        assert corners[:, 1].max() <= y1
+            if step == 5:
+                svg = io.StringIO()
+                c.fig.savefig(svg, format="svg")
+                root = ET.fromstring(svg.getvalue())
+                ids = [node.attrib["id"] for node in root.iter() if "id" in node.attrib]
+                assert len(ids) == len(set(ids))
+                for gid in (
+                    "title",
+                    "footer",
+                    "arrow-3-4",
+                    "cyl-mix-a",
+                    "cyl-best-mix",
+                    "seg-lane-a-signin_layout",
+                    "seg-best-mix-buttons",
+                ):
+                    assert gid in ids
+            plt.close(c.fig)
+        c = charts.make_canvas(theme, fonts)
+        charts.method(c, faceoff_data)
+        labels = [
+            a.get_text()
+            for artist in c.ax.get_children()
+            for a in descendants(artist)
+            if isinstance(a, charts.Text)
+        ]
+        assert "Mix A wins" in labels
+        assert "?" not in labels
+        plt.close(c.fig)

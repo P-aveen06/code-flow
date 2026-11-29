@@ -45,6 +45,11 @@ drawn from [docs/charts/experiments.json](docs/charts/experiments.json) by
 `make charts`.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/method-map-dark.png">
+  <img alt="Concept map of the method: each flow is a cylinder of 11 pieces; feature flags test ideas inside a piece, app_flow compares whole cylinders, ui flags switch single pieces off and on, three lanes swap pieces in parallel in three Flagsmith environments, and the three mixed flows meet in a face-off to find the best mixed flow" src="docs/charts/method-map.png">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/experiment-ladder-dark.png">
   <img alt="Eleven experiment stages from 26 to 29 November with the simulated reviewers in each, from 1,000 for the first app_flow round to 40,000 each for ablation and stacking, and the result of each stage that led to the next" src="docs/charts/experiment-ladder.png">
 </picture>

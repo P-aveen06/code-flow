@@ -1,4 +1,4 @@
-"""Render five experiment charts in both themes, with optional animation frames and SVGs."""
+"""Render experiment charts in both themes, with optional animation frames and SVGs."""
 
 import argparse
 import math
@@ -28,6 +28,9 @@ from chart_data import (
     ladder_rows,
     lane_cells,
     load_data,
+    method_lane_segments,
+    method_mix_segments,
+    method_pieces,
     ranks,
 )
 from matplotlib import font_manager
@@ -38,7 +41,7 @@ from matplotlib.colors import to_rgb
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch
+from matplotlib.patches import Circle, Ellipse, FancyArrowPatch, FancyBboxPatch, PathPatch, Wedge
 from matplotlib.path import Path as PlotPath
 from matplotlib.text import Text
 from matplotlib.ticker import FixedLocator, FuncFormatter
@@ -1312,10 +1315,418 @@ def faceoff(c: Canvas, data: dict, step: int | None = None) -> None:
     swap_footer(c, data, faceoff=True)
 
 
+def method_line(c: Canvas, xs: list, ys: list, color: str = "muted", width: float = 1) -> None:
+    """Keep concept connectors above their panel backgrounds."""
+    for artist in c.line(xs, ys, color, width):
+        artist.set_zorder(3.5)
+
+
+def tint(color: str | tuple, target: str, amount: float) -> tuple:
+    """Mix colors for the cylinder's curved faces and translucent states."""
+    return tuple(a * (1 - amount) + b * amount for a, b in zip(to_rgb(color), to_rgb(target)))
+
+
+def draw_cylinder(
+    c: Canvas, x: float, y: float, length: float, height: float, segments: list[dict], gid: str
+) -> None:
+    """Draw a segmented cylinder with curved caps, a sheen and stable SVG groups."""
+    pitch = length / len(segments)
+    cap = height * 0.32
+    with svg_group(c, f"cyl-{gid}"):
+        for index, segment in enumerate(segments):
+            state = segment["state"]
+            color = c.colors.get(segment["fill"], segment["fill"]) or c.colors["grid"]
+            fill = (
+                "none"
+                if state == "pending"
+                else c.colors["grid"]
+                if state == "off"
+                else tint(color, c.colors["bg"], 0.7)
+                if state in ("faded", "running")
+                else color
+            )
+            left = x + index * pitch
+            edge = c.colors["muted"] if state == "pending" else c.colors["text"]
+            with svg_group(c, f"seg-{gid}-{segment['piece']}"):
+                body = c.panel(
+                    left + 1,
+                    y - height / 2,
+                    pitch - 2,
+                    height,
+                    fill,
+                    0,
+                    edgecolor=edge if state in ("pending", "running") else "none",
+                    linewidth=(2.5 if state == "running" else 1.5) * 0.72,
+                    linestyle="--",
+                )
+                if state not in ("pending", "off"):
+                    sheen = c.panel(
+                        left + 1,
+                        y - height / 2,
+                        pitch - 2,
+                        height * 0.28,
+                        "white",
+                        0,
+                        alpha=0.18 if c.colors["bg"] == "#FFFFFF" else 0.08,
+                        linewidth=0,
+                    )
+                    sheen.set_clip_path(body)
+                ends = []
+                if index == 0:
+                    ends.append("left")
+                if index == len(segments) - 1:
+                    ends.append("right")
+                for end in ends:
+                    # The left half-cap sits behind the body; the right face closes it.
+                    pending = state == "pending"
+                    face = (
+                        "none"
+                        if pending
+                        else (
+                            tint(fill, "#000000", 0.15)
+                            if end == "left"
+                            else tint(fill, "#FFFFFF", 0.12)
+                        )
+                    )
+                    if end == "left":
+                        patch = Wedge(
+                            (x, y),
+                            height / 2,
+                            90,
+                            270,
+                            facecolor=face,
+                            edgecolor=edge if pending else "none",
+                            linestyle="--",
+                            linewidth=1.5 * 0.72,
+                            zorder=3,
+                            transform=matplotlib.transforms.Affine2D()
+                            .scale(0.32, 1)
+                            .translate(x * 0.68, 0)
+                            + c.ax.transData,
+                        )
+                    else:
+                        patch = Ellipse(
+                            (x + length, y),
+                            cap,
+                            height,
+                            facecolor=face,
+                            edgecolor=edge if pending else tint(fill, "#000000", 0.15),
+                            linewidth=1.5 * 0.72,
+                            linestyle="--" if pending else "-",
+                            zorder=3,
+                        )
+                    c.ax.add_patch(patch)
+                if segment["ring"]:
+                    c.panel(
+                        left - 3,
+                        y - height / 2 - 3,
+                        pitch + 6,
+                        height + 6,
+                        "none",
+                        3,
+                        edgecolor=c.colors["text"],
+                        linewidth=3 * 0.72,
+                    )
+
+
+def method_node(c: Canvas, x: float, y: float, flow: str, radius: float) -> None:
+    c.circle(x, y, radius, c.colors[f"flow_{flow}"])
+    c.text(x, y, flow.upper(), radius * 1.15, "Bold", "white", ha="center", va="center")
+
+
+def method_header(c: Canvas, panel: dict, number: int, box: tuple) -> None:
+    x, y, width, height = box
+    c.panel(x, y, width, height, c.colors["band"], 16, linewidth=0)
+    c.circle(x + 29, y + 31, 17, c.colors["text"])
+    c.text(x + 29, y + 31, str(number), 18, "Bold", "bg", ha="center", va="center")
+    # Reserve independent columns so long scale lines cannot collide with the title.
+    title_width = 280 if number == 4 else 205
+    c.text(x + 56, y + 39, panel["title"], 25, "SemiBold", width=title_width)
+    c.text(
+        x + width - 20,
+        y + 37,
+        panel["scale"],
+        16,
+        "Medium",
+        "muted",
+        width=width - title_width - 90,
+        ha="right",
+    )
+    c.text(x + 20, y + 72, panel["caption"], 17, color="muted", width=width - 40, wrap=True)
+
+
+def method_inside(c: Canvas, data: dict) -> None:
+    labels = {piece["id"]: piece["label"] for piece in method_pieces(data)}
+    for index, experiment in enumerate(data["method"]["feature_experiments"]):
+        y = 332 + index * 73
+        draw_cylinder(
+            c,
+            90,
+            y + 1,
+            26,
+            30,
+            [{"piece": experiment["piece"], "fill": "neutral", "state": "solid", "ring": False}],
+            f"feature-{experiment['flag']}",
+        )
+        c.text(103, y + 35, labels[experiment["piece"]], 13, color="muted", ha="center", width=65)
+        c.text(148, y - 18, f"{experiment['label']} · {experiment['flag']}", 16, "Medium", "muted")
+        # Fit the complete variant row as a unit, retaining the requested padding and gaps.
+        widths = []
+        names = [
+            ("✓ " if i == experiment["winner"] else "") + name
+            for i, name in enumerate(experiment["variants"])
+        ]
+        size = 16
+        while True:
+            widths = []
+            for name in names:
+                text = c.text(0, 0, name, size)
+                widths.append(text.get_window_extent(c.fig.canvas.get_renderer()).width / 2 + 28)
+                text.remove()
+            if sum(widths) + 8 * (len(widths) - 1) <= 432:
+                break
+            size -= 0.25
+        x = 148
+        for i, (name, width) in enumerate(zip(names, widths)):
+            winner = i == experiment["winner"]
+            c.panel(
+                x,
+                y - 4,
+                width,
+                30,
+                c.colors["text"] if winner else "none",
+                15,
+                edgecolor="none" if winner else c.colors["grid"],
+                linewidth=1.5 * 0.72,
+            )
+            c.text(
+                x + width / 2,
+                y + 11,
+                name,
+                size,
+                color="bg" if winner else "muted",
+                ha="center",
+                va="center",
+            )
+            x += width + 8
+    c.text(84, 545, data["method"]["panels"][0]["result"], 18, "Medium", width=500)
+
+
+def method_whole(c: Canvas, data: dict) -> None:
+    column = next(col for col in data["bump"]["columns"] if col["group"] == "best_of_three")
+    for flow, y in zip("abc", (330, 400, 470)):
+        method_node(c, 684, y, flow, 15)
+        segments = [
+            {"piece": p["id"], "fill": f"flow_{flow}", "state": "solid", "ring": False}
+            for p in method_pieces(data)
+        ]
+        draw_cylinder(c, 720, y, 290, 40, segments, f"whole-{flow}")
+        c.text(1030, y + 6, f"{column['rates'][flow]:.1f}%", 18, "SemiBold")
+        if flow == "b":
+            c.panel(1030, y + 17, 42, 26, "none", 13, edgecolor=c.colors["muted"], linewidth=0.72)
+            c.text(1051, y + 30, "out", 15, color="muted", ha="center", va="center")
+    method_line(c, [1107, 1116, 1116, 1107], [330, 330, 470, 470], "muted")
+    c.text(1132, 400, "too close", 14, color="muted", rotation=90, ha="center", va="center")
+    c.text(660, 530, data["method"]["panels"][1]["result"], 18, "Medium", width=480, wrap=True)
+
+
+def method_single_pieces(c: Canvas, data: dict) -> None:
+    pieces = method_pieces(data)
+    keys = data["method"]["key_pieces"]
+    for mode, y in [("ablation", 362), ("stacking", 471)]:
+        c.text(1294, y - 41, mode.title(), 15, "SemiBold", "muted")
+        segments = [
+            {
+                "piece": p["id"],
+                "fill": "flow_a" if mode == "stacking" and p["id"] in keys else "neutral",
+                "state": ("off" if p["id"] in keys else "solid")
+                if mode == "ablation"
+                else ("solid" if p["id"] in keys else "faded"),
+                "ring": p["id"] in keys,
+            }
+            for p in pieces
+        ]
+        draw_cylinder(c, 1324, y, 420, 40, segments, mode)
+        c.text(1276, y + 43, data["method"]["panels"][2][mode], 16, width=560, wrap=True)
+    for i, piece in enumerate(pieces):
+        if piece["id"] in keys:
+            c.text(
+                1324 + (i + 0.5) * 420 / 11,
+                300 if i % 2 else 332,
+                piece["label"],
+                13,
+                color="muted",
+                ha="center",
+                width=70,
+                wrap=True,
+            )
+
+
+def method_lanes(c: Canvas, data: dict) -> None:
+    for i, piece in enumerate(method_pieces(data)):
+        c.text(
+            300 + (i + 0.5) * 820 / 11,
+            711,
+            piece["label"],
+            14,
+            color="muted",
+            width=70,
+            wrap=True,
+            ha="center",
+            va="top",
+        )
+    method_line(c, [290, 282, 282, 290], [766, 766, 941, 941], "muted")
+    c.text(266, 853, "in parallel", 14, color="muted", rotation=90, ha="center", va="center")
+    for lane, y in zip(data["swap_stacking"]["lanes"], (778, 861, 944)):
+        method_node(c, 108, y - 4, lane["baseline"], 16)
+        c.text(137, y - 3, f"Lane {lane['id'].upper()}", 19, "SemiBold")
+        c.text(96, y + 23, f"Flagsmith: {lane['environment']}", 14, color="muted")
+        segments = method_lane_segments(data, lane["id"])
+        draw_cylinder(c, 300, y, 820, 44, segments, f"lane-{lane['id']}")
+        for i, segment in enumerate(segments):
+            if segment["ring"]:
+                x = 300 + (i + 0.5) * 820 / 11
+                c.panel(x - 24, y - 45, 48, 22, c.colors["text"], 11, linewidth=0)
+                c.text(x, y - 34, "swap", 13, "SemiBold", "bg", ha="center", va="center")
+        c.text(1145, y + 5, f"{len(lane['rounds'])} / {len(segments)}", 16, "Medium", "muted")
+
+
+def method_faceoff(c: Canvas, data: dict) -> None:
+    for lane, y in zip(data["swap_stacking"]["lanes"], (714, 764, 814)):
+        method_node(c, 1398, y, lane["baseline"], 11)
+        draw_cylinder(
+            c, 1420, y, 300, 28, method_mix_segments(data, lane["id"]), f"mix-{lane['id']}"
+        )
+        # Route around the mixes, meeting above the large cylinder's right half.
+        curve = PlotPath(
+            [(1725, y), (1770, y), (1770, 840), (1770, 860)],
+            [PlotPath.MOVETO, PlotPath.CURVE4, PlotPath.CURVE4, PlotPath.CURVE4],
+        )
+        c.ax.add_patch(
+            PathPatch(
+                curve, fill=False, edgecolor=c.colors["muted"], linewidth=2 * 0.72, zorder=3.5
+            )
+        )
+    c.ax.add_patch(
+        FancyArrowPatch(
+            (1770, 860),
+            (1770, 891),
+            arrowstyle="-|>",
+            mutation_scale=13,
+            linewidth=2 * 0.72,
+            color=c.colors["muted"],
+            shrinkA=0,
+            shrinkB=0,
+            zorder=3.5,
+        )
+    )
+    panel = data["method"]["panels"][4]
+    c.text(1420, 870, panel["best"], 17, "SemiBold")
+    result = data["swap_stacking"].get("faceoff")
+    if result and result.get("winner"):
+        segments = [{**s, "state": "solid"} for s in method_mix_segments(data, result["winner"])]
+    else:
+        segments = [
+            {"piece": p["id"], "fill": None, "state": "pending", "ring": False}
+            for p in method_pieces(data)
+        ]
+    draw_cylinder(c, 1420, 913, 380, 52, segments, "best-mix")
+    if result and result.get("winner"):
+        c.text(1420, 971, f"Mix {result['winner'].upper()} wins", 18, "SemiBold")
+    else:
+        c.text(
+            1610,
+            913,
+            "?",
+            40,
+            "Bold",
+            "muted",
+            ha="center",
+            va="center",
+            bbox={"facecolor": c.colors["band"], "edgecolor": "none", "pad": 3},
+        )
+        c.text(1420, 971, panel["placeholder"], 16, color="muted", width=410)
+
+
+def method(c: Canvas, data: dict, step: int | None = None) -> None:
+    """Explain the five experimental scales, revealing one panel per frame."""
+    with svg_group(c, "title"):
+        c.text(64, 77, "From single flags to the best mixed flow", 46, "Display")
+        c.text(
+            64,
+            120,
+            "Each flow is a cylinder of 11 pieces, and every piece has its own Flagsmith flag. "
+            "We tested ideas inside pieces, then whole cylinders, then single pieces, then "
+            "swapped pieces in three parallel lanes, and let the mixed flows meet.",
+            21,
+            color="muted",
+            width=1792,
+            wrap=True,
+        )
+    boxes = [
+        (64, 196, 540, 370),
+        (640, 196, 520, 370),
+        (1256, 196, 600, 370),
+        (64, 606, 1186, 394),
+        (1346, 606, 510, 394),
+    ]
+    draws = [method_inside, method_whole, method_single_pieces, method_lanes, method_faceoff]
+    for i in range(step or 5):
+        with svg_group(c, f"panel-{i + 1}"):
+            method_header(c, data["method"]["panels"][i], i + 1, boxes[i])
+            draws[i](c, data)
+    routes = [
+        ((606, 381), (638, 381), None, None),
+        ((1162, 381), (1254, 381), (1208, 343), data["method"]["arrows"][0]),
+        ((1320, 568), (1200, 604), (1070, 585), data["method"]["arrows"][1]),
+        ((1252, 803), (1344, 803), (1298, 765), data["method"]["arrows"][2]),
+    ]
+    for i, (start, end, label_pos, label) in enumerate(routes):
+        if step is not None and step < i + 2:
+            continue
+        with svg_group(c, f"arrow-{i + 1}-{i + 2}"):
+            c.ax.add_patch(
+                FancyArrowPatch(
+                    start,
+                    end,
+                    arrowstyle="-|>",
+                    mutation_scale=13,
+                    linewidth=2.5 * 0.72,
+                    color=c.colors["muted"],
+                    zorder=4,
+                    connectionstyle="arc3,rad=0.15" if i == 2 else "arc3",
+                )
+            )
+            if label:
+                c.text(
+                    *label_pos,
+                    label,
+                    15,
+                    "Medium",
+                    "muted",
+                    width=220 if i == 2 else 84,
+                    wrap=True,
+                    ha="center",
+                    va="center",
+                    bbox={"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 4 * 0.72},
+                )
+    if step is None or step == 5:
+        footers(
+            c,
+            [
+                "Simulated reviewers: behaviour comes from the simulator's assumptions, so these runs test the method and Flagsmith's analysis, not real users.",
+                "Each cylinder is one flow: 11 segments, one per piece, coloured by whose version it uses. Every piece is its own ui_* flag in Flagsmith.",
+            ],
+            [1030, 1054],
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--only", choices=["ladder", "bump", "intervals", "lanes", "faceoff"], action="append"
+        "--only",
+        choices=["ladder", "bump", "intervals", "lanes", "faceoff", "method"],
+        action="append",
     )
     parser.add_argument("--theme", choices=["light", "dark", "both"], default="both")
     parser.add_argument("--out", type=Path, default=Path("docs/charts"))
@@ -1339,6 +1750,7 @@ def main() -> None:
         "intervals": (intervals, "sample-size"),
         "lanes": (lanes, "swap-lanes"),
         "faceoff": (faceoff, "swap-faceoff"),
+        "method": (method, "method-map"),
     }
     for theme in ["light", "dark"] if args.theme == "both" else [args.theme]:
         for name in args.only or charts:
@@ -1356,6 +1768,7 @@ def main() -> None:
                     "ladder": len(data["ladder"]),
                     "bump": len(bump_data(data)[1]),
                     "intervals": 6,
+                    "method": 5,
                     "lanes": len(data["swap_stacking"]["pieces"]),
                     "faceoff": 2 if data["swap_stacking"].get("faceoff") else 1,
                 }[name]

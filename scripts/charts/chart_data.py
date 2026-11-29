@@ -244,6 +244,7 @@ def dodge(points: list[Point]) -> list[Point]:
 
 def validate(data: dict) -> None:
     lane_cells(data)
+    method_pieces(data)
     groups, columns = bump_data(data)
     group_ids = {group["id"] for group in groups}
     for column in columns:
@@ -267,3 +268,44 @@ def load_data(path: Path) -> dict:
     data = json.loads(path.read_text())
     validate(data)
     return data
+
+
+def method_pieces(data: dict) -> list[dict]:
+    """Resolve journey order and reject missing, repeated or unknown pieces."""
+    pieces = {piece["id"]: piece for piece in data["swap_stacking"]["pieces"]}
+    method = data["method"]
+    order = method["journey_order"]
+    if len(order) != len(set(order)) or set(order) != set(pieces):
+        raise ValueError("method journey_order must name every real piece exactly once")
+    if not set(method["key_pieces"]) <= pieces.keys():
+        raise ValueError("method key_pieces must name real pieces")
+    for experiment in method["feature_experiments"]:
+        if experiment["piece"] not in pieces:
+            raise ValueError("method feature experiment must name a real piece")
+    return [dict(pieces[piece]) for piece in order]
+
+
+def method_lane_segments(data: dict, lane_id: str) -> list[dict]:
+    """Describe cylinder segments in journey order without plotting or mutation."""
+    pieces = method_pieces(data)
+    cells = {cell["id"]: cell for cell in lane_cells(data)[lane_id]}
+    lane = next(lane for lane in data["swap_stacking"]["lanes"] if lane["id"] == lane_id)
+    return [
+        {
+            "piece": piece["id"],
+            "fill": f"flow_{cells[piece['id']]['kept'] or lane['baseline']}",
+            "state": "solid"
+            if cells[piece["id"]]["kept"]
+            else ("running" if cells[piece["id"]]["state"] == "running" else "faded"),
+            "ring": cells[piece["id"]]["state"] == "swapped",
+        }
+        for piece in pieces
+    ]
+
+
+def method_mix_segments(data: dict, lane_id: str) -> list[dict]:
+    """Use the lane's choices, with all unfinished pieces faded in the mix."""
+    return [
+        {**segment, "state": "faded" if segment["state"] == "running" else segment["state"]}
+        for segment in method_lane_segments(data, lane_id)
+    ]
