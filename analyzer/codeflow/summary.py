@@ -83,10 +83,15 @@ def summarize(base: Graph, head: Graph, diff: GraphDiff) -> str:
     template, names = _headline(base, head, diff)
     counts = _counts(diff)
     suffix = f"; {counts}" if counts else ""
-    names = [" ".join(name.splitlines()) for name in names]
+    names = _flatten_names(names)
     name_budget = 160 - len(suffix) - len(template.format(*["``"] * len(names)))
     names = _shorten_names(names, name_budget)
     return template.format(*(f"`{name}`" for name in names)) + suffix
+
+
+def _flatten_names(names: list[str]) -> list[str]:
+    """Join multi-line names onto one line."""
+    return [" ".join(name.splitlines()) for name in names]
 
 
 def _shorten_names(names: list[str], budget: int) -> list[str]:
