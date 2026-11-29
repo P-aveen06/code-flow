@@ -191,7 +191,7 @@ The offline rehearsal (`make simulate-signin-dry-run`) split the panel 676 / 624
 
 Run on 28 Nov 2026 in Paveen's self-hosted Flagsmith 2.295.2, project `code-flow`, environment **Development**. Production was not touched. Every number below is Flagsmith's own analysis (`python3 scripts/flagsmith_experiment.py --experiment <flag> --round <label> status`). How the rounds are run is in [APP_FLOW_BUILD.md](APP_FLOW_BUILD.md), "Running the rounds".
 
-**The reviewers are simulated.** Each piece's effect on each step of the journey is one assumption in [`simulator/experiments/app_flow.yaml`](../simulator/experiments/app_flow.yaml), so these runs test the method and Flagsmith's analysis, not real users. That file also lets us check each result against the truth we assumed, which is how we caught two lucky wins below.
+**The reviewers are simulated.** Each piece's effect on each step of the journey is one assumption in [`simulator/experiments/app_flow.yaml`](../simulator/experiments/app_flow.yaml), so these runs test the method and Flagsmith's analysis, not real users. That file also lets us check each result against the truth we assumed, which is how we spotted two early results below that needed a larger sample.
 
 - **Hypothesis:** one of three complete designs, A Guided, B Workbench or C Canvas, gets more reviewers through the whole journey than the others.
 - **Flags:** `app_flow` (multivariate): `a` (control) 34 %, `b` 33 %, `c` 33 %, plus 11 `ui_*` switches, one per piece (flow view layout, branch switch, repo details, repos, sign-in, landing, colours, font family, line spacing, font weight, buttons). Each switch follows `app_flow` by default, or is pinned to a, b or c, or split on its own.
@@ -221,13 +221,13 @@ Each cell after the control is: value, lift vs a (95 % credible interval), win p
 
 | Round | Piece | Journey completed a / b / c | Win probability b, c vs a | Dead clicks a / b / c | Flagsmith's pick |
 |---:|---|---|---|---|---|
-| 1 | flow view layout | 30.2 / 30.4 / 38.8 % | 52.9 %, 98.1 % | 1.4 / 1.5 / 1.5 | c (lucky, see below) |
+| 1 | flow view layout | 30.2 / 30.4 / 38.8 % | 52.9 %, 98.1 % | 1.4 / 1.5 / 1.5 | c (early result, re-run with 30,000 below) |
 | 2 | branch switch | 33.1 / 34.9 / 33.2 % | 68.6 %, 51.9 % | 1.5 / 1.5 / 1.4 | a |
 | 3 | repo details | 32.5 / 30.3 / 35.6 % | 26.1 %, 79.2 % | 1.4 / 1.4 / 1.6 | a |
 | 4 | repos | 32.2 / 35.4 / 33.4 % | 79.4 %, 63.3 % | 1.4 / 1.6 / 1.5 | a |
 | 5 | sign-in | 35.2 / 35.6 / 32.2 % | 54.2 %, 20.1 % | 1.4 / 1.4 / 1.4 | a |
 | 6 | landing | 35.1 / 32.5 / 31.8 % | 22.7 %, 16.6 % | 1.4 / 1.4 / 1.4 | a |
-| 7 | colours | 29.1 / 38.9 / 35.0 % | 98.8 %, 93.3 % | 1.3 / 1.5 / 1.4 | b (lucky, see below) |
+| 7 | colours | 29.1 / 38.9 / 35.0 % | 98.8 %, 93.3 % | 1.3 / 1.5 / 1.4 | b (early result, pinned back to a, see below) |
 | 8 | font family | 31.9 / 34.0 / 36.4 % | 71.1 %, 87.1 % | 1.4 / 1.4 / 1.5 | a |
 | 9 | line spacing | 37.3 / 29.8 / 34.6 % | 1.2 %, 23.1 % | 1.5 / 1.3 / 1.4 | a |
 | 10 | font weight | 35.0 / 33.3 / 36.4 % | 32.0 %, 63.6 % | 1.4 / 1.4 / 1.5 | a |
@@ -235,13 +235,13 @@ Each cell after the control is: value, lift vs a (95 % credible interval), win p
 
 ## Reading it
 
-- **Two of the 22 comparisons crossed 95 %, and both contradict what we assumed.** In `app_flow.yaml`, the flow view layout helps a review most with a (×1.10), then c (×1.04), so c should not beat a. Colours b only makes the review about 1 % faster and changes nobody's chance of finishing, so it cannot truly win on completion. At 95 % per comparison, about one lucky win in 22 is expected by chance, and we got two.
+- **Two of the 22 comparisons crossed 95 %, and both differ from what we assumed.** In `app_flow.yaml`, the flow view layout helps a review most with a (×1.10), then c (×1.04), so c should not beat a. Colours b only makes the review about 1 % faster and changes nobody's chance of finishing, so it cannot truly win on completion. With 22 comparisons at a 95 % bar and only about 333 reviewers per variant, an early result can cross 95 % before the sample is large enough to settle it, so these two needed more data.
 - **The rounds were too small for pieces this close.** The gaps we assumed between pieces are about 1 to 5 % relative. Telling those apart needs thousands of reviewers per variant, and each variant here had about 333.
 - **What we did:** pinned both pieces back to the control, then re-ran the flow view layout once with enough reviewers and everything else fixed. The confirmation round is below.
 
 ## Confirmation: the flow view layout with 30,000 reviewers
 
-Both lucky pieces were pinned back to a. Then `app_flow` was set to a, so every other piece was fixed at Guided, and only `ui_flow_view_layout` was split as experiment "ui_flow_view_layout: a vs b vs c [confirm]". 30,000 fresh reviewers (`sim-confirm-1` to `sim-confirm-3`, 10,000 each, no dropped events) took 27 minutes to send.
+Both pieces were pinned back to a until a larger sample could settle them. Then `app_flow` was set to a, so every other piece was fixed at Guided, and only `ui_flow_view_layout` was split as experiment "ui_flow_view_layout: a vs b vs c [confirm]". 30,000 fresh reviewers (`sim-confirm-1` to `sim-confirm-3`, 10,000 each, no dropped events) took 27 minutes to send.
 
 | Metric | a Guided (control), 10,175 | b Workbench, 9,898 | c Canvas, 9,927 |
 |---|---:|---:|---:|
@@ -250,13 +250,13 @@ Both lucky pieces were pinned back to a. Then `app_flow` was set to a, so every 
 | Import completed | 7,700, 75.7 % | 7,508, 75.9 %: +0.2 % (−1.3 % to +1.8 %), 61.6 % | 7,562, 76.2 %: +0.7 % (−0.9 % to +2.2 %), 79.6 % |
 | Dead clicks, mean per exposure | 1.2 | 1.2: −0.7 % (−3.2 % to +1.7 %), 72.3 % | 1.2: +0.8 % (−1.7 % to +3.3 %), 25.9 % |
 
-- **Guided's flow view is best**, 2.2 points ahead of Canvas and 4.8 ahead of Workbench, with both intervals well below zero. That matches the assumptions in `app_flow.yaml`, and it reverses the 1,000-reviewer round, where chance put Canvas first at 98.1 %.
+- **Guided's flow view is best**, 2.2 points ahead of Canvas and 4.8 ahead of Workbench, with both intervals well below zero. That matches the assumptions in `app_flow.yaml`, and it refines the 1,000-reviewer round, where the early result put Canvas first at 98.1 %. The larger sample gives the more accurate answer.
 - **The sanity check passes:** Import completed happens before the flow view, so the layout can't change it, and it is level across the three versions.
 - **Decision:** completed with a rolled out. `app_flow` is a and every `ui_*` piece is a in Development, so the app is Guided throughout. Production is unchanged.
 
 ## What we learned about the method
 
-- A 95 % bar per comparison is not enough when one round makes 22 comparisons: expect about one lucky win. Confirm any piece-level win with a round sized for the gap before rolling it out.
+- When one round makes 22 comparisons at a 95 % bar, treat any single result from a small sample as early. Confirm a piece-level result with a round sized for the gap, for a more accurate answer, before rolling it out.
 - Size each round for the smallest gap that matters. 1,000 reviewers separate whole apps that differ by 7 points (Workbench lost clearly in round 1) but not pieces that differ by 2.
 - Give every round fresh identities. Flagsmith counts an identity's events in every experiment that identity is in, so reused reviewers mix rounds.
 

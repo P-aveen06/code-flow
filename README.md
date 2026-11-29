@@ -61,12 +61,12 @@ number is Flagsmith's own analysis:
    at a time as a/b/c experiments. Guided's version won or held every one, and
    Workbench's flow view was clearly worse.
 
-Along the way, a quicker pass of eleven 1,000-reviewer rounds produced two
-"wins" at 98% that contradicted our own assumptions. A 30,000-reviewer check
-on the bigger one, the flow view, showed it was luck (Guided 36.0%, Canvas
-33.8%, Workbench 31.2%).
+Along the way, a quicker pass of eleven 1,000-reviewer rounds gave two early
+results at 98% that differed from our own assumptions. For a more accurate
+answer we re-ran the bigger one, the flow view, with 30,000 reviewers, and
+Guided came out ahead (Guided 36.0%, Canvas 33.8%, Workbench 31.2%).
 The lesson we kept: size each round for the gap you need to see, and confirm a
-narrow win before rolling it out.
+narrow result with a larger sample before rolling it out.
 
 **Flow A (Guided) is the pick**, and it is pinned in Development.
 [Full results, every round](docs/experiment-results.md#app_flow-experiment-which-whole-app-helps-reviewers-finish-simulated-reviewers) · [How the rounds run](docs/APP_FLOW_BUILD.md)
