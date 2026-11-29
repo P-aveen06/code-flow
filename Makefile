@@ -1,9 +1,10 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help install test lint dev analyze-flagsmith flagsmith-setup flagsmith-setup-dry-run flagsmith-setup-sim flagsmith-setup-app-flow flagsmith-setup-app-flow-dry-run simulate-dry-run simulate simulate-signin-dry-run simulate-signin simulate-app-flow-dry-run simulate-app-flow panel-profiles
+.PHONY: charts help install test lint dev analyze-flagsmith flagsmith-setup flagsmith-setup-dry-run flagsmith-setup-sim flagsmith-setup-app-flow flagsmith-setup-app-flow-dry-run simulate-dry-run simulate simulate-signin-dry-run simulate-signin simulate-app-flow-dry-run simulate-app-flow panel-profiles
 
 help:
+	@echo "charts   Build light and dark experiment charts"
 	@echo "install  Install Python and web dependencies"
 	@echo "test     Run Python tests (including scripts), web build, and web tests"
 	@echo "lint     Check Python lint (including scripts) and project formatting"
@@ -88,3 +89,6 @@ dev:
 	(cd server && exec uv run uvicorn app.main:app --reload --port 8787) & server_pid=$$!; \
 	(cd web && exec npm run dev) & web_pid=$$!; \
 	wait
+
+charts:
+	uv run --with 'matplotlib>=3.8,<4' python scripts/charts/build_charts.py
