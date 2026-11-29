@@ -101,8 +101,12 @@ def swap_reviewers(data: dict) -> int:
     """Count reviewers once per completed round, plus any face-off reviewers."""
     swap = data["swap_stacking"]
     rounds = {round_["round"] for lane in swap["lanes"] for round_ in lane["rounds"]}
-    return len(rounds) * swap["reviewers_per_round"] + (
-        swap["faceoff"]["reviewers"] if swap.get("faceoff") else 0
+    faceoff = swap.get("faceoff") or {}
+    early = faceoff.get("early") or {}
+    return (
+        len(rounds) * swap["reviewers_per_round"]
+        + faceoff.get("reviewers", 0)
+        + early.get("reviewers", 0)
     )
 
 
@@ -119,6 +123,24 @@ def ladder_rows(data: dict) -> list[dict]:
     ]
 
 
+def ladder_totals_text(totals: dict) -> str:
+    """Format the totals line for completed and in-progress experiments."""
+    multiple = totals["flag_requests_floor"] // totals["cloud_free_requests_per_month"]
+    so_far = "" if totals.get("final") is True else " so far"
+    return (
+        f"{totals['reviewers']:,} simulated reviewers{so_far} · "
+        f"{totals['flag_requests_floor']:,}+ flag requests · more than {multiple}× the "
+        f"{totals['cloud_free_requests_per_month']:,} requests a month on Flagsmith Cloud "
+        "Free, so Flagsmith runs self-hosted in Docker"
+    )
+
+
+def faceoff_step_count(data: dict) -> int:
+    """Count the composition and result frames in the face-off sequence."""
+    faceoff = data["swap_stacking"].get("faceoff") or {}
+    return 3 if faceoff.get("early") else 2
+
+
 def faceoff_interval(arm: dict, control_rate: float | None = None) -> tuple[float, float]:
     """Project supplied relative lift bounds onto the control rate, or estimate rate bounds."""
     if "lift" in arm and control_rate is not None:
@@ -131,42 +153,54 @@ def faceoff_interval(arm: dict, control_rate: float | None = None) -> tuple[floa
     return arm["rate"] - half, arm["rate"] + half
 
 
+def faceoff_column(result: dict, label: str, **fields: str) -> dict:
+    """Adapt an arms block or an older column to the bump chart."""
+    column = {**result, "group": "faceoff", "label": label, **fields}
+    if "arms" not in result:
+        return column
+
+    arms = result["arms"]
+    column["rates"] = {flow: arm["rate"] for flow, arm in arms.items()}
+    column["exposures"] = {flow: arm["exposures"] for flow, arm in arms.items()}
+    if result["control"] == "a":
+        column["win"] = {flow: arms[flow]["win"] for flow in "bc"}
+        column["lift"] = {flow: arms[flow]["lift"] for flow in "bc" if "lift" in arms[flow]}
+    else:
+        column["win"] = {
+            flow: estimate(
+                arms["a"]["rate"] / 100,
+                arms[flow]["rate"] / 100,
+                arms["a"]["exposures"],
+                arms[flow]["exposures"],
+            ).win
+            for flow in "bc"
+        }
+    return column
+
+
 def bump_data(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
-    """Include the future face-off only when the data supplies its column."""
+    """Append the face-off rounds when their results are available."""
     groups = list(data["bump"]["groups"])
     columns = list(data["bump"]["columns"])
-    # Future face-off: adapt supplied arms to the existing bump-column schema.
     faceoff = data["swap_stacking"].get("faceoff")
     if faceoff:
+        early = faceoff.get("early")
         groups.append(
             {
                 "id": "faceoff",
-                "label": "Face-off: mixed flows",
-                "sample": f"{faceoff['reviewers']:,}",
+                "label": "Face-off",
+                "sample": "mixed flows" if early else f"{faceoff['reviewers']:,}",
             }
         )
-        # Part 2 stores arms rather than a bump column; keep the older shape readable.
-        column = {**faceoff, "group": "faceoff"}
-        if "arms" in faceoff:
-            arms = faceoff["arms"]
-            column.update(
-                label="Mixed flows",
-                rates={flow: arm["rate"] for flow, arm in arms.items()},
-                exposures={flow: arm["exposures"] for flow, arm in arms.items()},
-                win={
-                    flow: estimate(
-                        arms["a"]["rate"] / 100,
-                        arms[flow]["rate"] / 100,
-                        arms["a"]["exposures"],
-                        arms[flow]["exposures"],
-                    ).win
-                    for flow in "bc"
-                },
+        if early:
+            columns.extend(
+                [
+                    faceoff_column(early, f"{early['reviewers']:,}", callout="faceoff_early"),
+                    faceoff_column(faceoff, f"{faceoff['reviewers']:,}", callout="faceoff_confirm"),
+                ]
             )
-            if faceoff["control"] == "a":
-                column["win"] = {flow: arms[flow]["win"] for flow in "bc"}
-                column["lift"] = {flow: arms[flow]["lift"] for flow in "bc" if "lift" in arms[flow]}
-        columns.append(column)
+        else:
+            columns.append(faceoff_column(faceoff, faceoff.get("label", "Mixed flows")))
     return groups, columns
 
 

@@ -18,8 +18,10 @@ from chart_data import (
     combined_tile_indexes,
     dodge,
     estimate,
+    faceoff_step_count,
     interval_points,
     ladder_rows,
+    ladder_totals_text,
     load_data,
     ranks,
     swap_reviewers,
@@ -77,7 +79,7 @@ def test_points_use_reported_and_computed_intervals(data):
         (expected.lift, expected.low, expected.high, expected.win)
     )
     points = interval_points(data)
-    assert len(points) == len(data["intervals"]["points"]) + 2 * len(columns)
+    assert len(points) == len(data["intervals"]["points"]) + 2 * (len(columns) + 2)
     point = next(p for p in points if p.id == "best_of_three:Whole apps:c")
     assert point.x == 305
     assert point.family == "c"
@@ -136,6 +138,7 @@ def test_validation_rejects_incomplete_evidence(data, problem, message):
 
 
 def test_future_faceoff_uses_supplied_data_without_mutation(data):
+    data["swap_stacking"]["faceoff"] = None
     before = copy.deepcopy(data)
     assert len(bump_data(data)[1]) == len(data["bump"]["columns"])
     data["swap_stacking"]["faceoff"] = {
@@ -145,10 +148,53 @@ def test_future_faceoff_uses_supplied_data_without_mutation(data):
         "win": {"b": 30, "c": 70},
     }
     groups, columns = bump_data(data)
-    assert groups[-1]["label"] == "Face-off: mixed flows"
+    assert groups[-1]["label"] == "Face-off"
     assert columns[-1]["rates"] == data["swap_stacking"]["faceoff"]["rates"]
     validate(data)
     assert data["bump"] == before["bump"]
+
+
+def test_bump_adds_early_and_confirmation_faceoff_columns(data):
+    groups, columns = bump_data(data)
+    assert groups[-1] == {
+        "id": "faceoff",
+        "label": "Face-off",
+        "sample": "mixed flows",
+    }
+    early, confirmation = [column for column in columns if column["group"] == "faceoff"]
+    assert (early["label"], early["reviewers"], early["callout"]) == (
+        "10,000",
+        10000,
+        "faceoff_early",
+    )
+    assert (confirmation["label"], confirmation["reviewers"], confirmation["callout"]) == (
+        "30,000",
+        30000,
+        "faceoff_confirm",
+    )
+    assert ranks(early) == {"c": 1, "a": 2, "b": 3}
+    assert ranks(confirmation) == {"a": 1, "c": 2, "b": 3}
+    threshold = data["bump"]["clear_threshold"]
+    assert clear_flags(early, threshold) == {"a": False, "b": False, "c": True}
+    assert clear_flags(confirmation, threshold) == {"a": False, "b": True, "c": False}
+
+
+def test_ladder_totals_omit_so_far_when_final(data):
+    totals = data["totals"]
+    assert ladder_totals_text(totals) == (
+        "398,500 simulated reviewers · 1,200,000+ flag requests · more than 24× the "
+        "50,000 requests a month on Flagsmith Cloud Free, so Flagsmith runs self-hosted in Docker"
+    )
+    assert "simulated reviewers so far ·" in ladder_totals_text({**totals, "final": False})
+    faceoff = next(row for row in ladder_rows(data) if row["id"] == "faceoff")
+    assert faceoff["status"] == "done"
+    assert faceoff["reviewers"] == 40000
+
+
+def test_faceoff_step_count(data):
+    assert faceoff_step_count(data) == 3
+    data["swap_stacking"]["faceoff"].pop("early")
+    assert faceoff_step_count(data) == 2
 
 
 @pytest.mark.parametrize("rates", [(0, 0.5, 10, 10), (0.5, 2, 10, 10), (0.5, 0.5, 0, 10)])
@@ -223,6 +269,7 @@ def test_lane_threshold_is_inclusive_and_configurable(data):
 
 @pytest.fixture
 def faceoff_data(data):
+    data = copy.deepcopy(data)
     data["swap_stacking"]["faceoff"] = {
         "reviewers": 30000,
         "control": "a",
@@ -238,7 +285,8 @@ def faceoff_data(data):
 
 def test_swap_counts_and_ladder_resolution(data, faceoff_data):
     assert swap_reviewers(faceoff_data) == 260000
-    faceoff_data["swap_stacking"]["faceoff"] = None
+    assert swap_reviewers(data) == 270000
+    data["swap_stacking"]["faceoff"] = None
     assert swap_reviewers(data) == 230000
     row = next(row for row in ladder_rows(data) if row["id"] == "swap_stacking")
     assert row["reviewers"] == 180000
