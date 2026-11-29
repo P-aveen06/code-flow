@@ -1,4 +1,4 @@
-# code-flow
+# Code Flow
 
 Git for your code's flow: see how your app's modules and calls change, commit by commit.
 
