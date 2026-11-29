@@ -266,70 +266,47 @@ def test_faceoff_arms_feed_bump_and_absolute_intervals(faceoff_data):
 
 
 def test_faceoff_filled_and_partial_rendering(faceoff_data, tmp_path):
-    """Exercise the filled renderer in an isolated plotting environment, in both themes."""
-    import json
-    import subprocess
+    """Exercise the filled renderer in-process, in both themes."""
+    pytest.importorskip("matplotlib")
+    import build_charts as charts
+    import matplotlib.pyplot as plt
+    from matplotlib import font_manager
 
-    source = Path(__file__).resolve().parents[1] / "charts"
-    fixture = tmp_path / "faceoff.json"
-    fixture.write_text(json.dumps(faceoff_data))
-    runner = """
-import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import build_charts as charts
-from chart_data import load_data
-from matplotlib import font_manager
-import matplotlib.pyplot as plt
-folder, fixture, output = map(Path, sys.argv[1:])
-fonts = {}
-for path in (folder / "fonts").glob("*.ttf"):
-    key = "Display" if "Display" in path.stem else path.stem.split("-")[-1]
-    fonts[key] = font_manager.FontProperties(fname=str(path))
-data = load_data(fixture)
-for theme in ("light", "dark"):
-    for step in (1, 2):
-        c = charts.make_canvas(theme, fonts)
-        charts.faceoff(c, data, step)
-        path = output / f"filled-{theme}-{step}.png"
-        c.fig.savefig(path)
-        assert plt.imread(path).shape[:2] == (2160, 3840)
-        groups = {a.get_gid(): a for a in c.ax.get_children() if a.get_gid()}
-        assert all(f"strip-{flow}" in groups for flow in "abc")
-        if step == 1:
-            assert "arm-a" not in groups
-        else:
-            assert all(f"arm-{flow}" in groups for flow in "abc")
-            labels = [a.get_text() for group in groups.values()
-                      if isinstance(group, charts.SvgGroup) for a in group.artists
-                      if isinstance(a, charts.Text)]
-            assert "Winner" in labels
-            assert "36.9%" in labels
-            assert "vs mix A: 1% to win" in labels
-            c.fig.savefig(output / f"filled-{theme}.svg")
+    folder = Path(__file__).resolve().parents[1] / "charts"
+    fonts = {}
+    for path in (folder / "fonts").glob("*.ttf"):
+        key = "Display" if "Display" in path.stem else path.stem.split("-")[-1]
+        fonts[key] = font_manager.FontProperties(fname=str(path))
+    data = faceoff_data
+    for theme in ("light", "dark"):
+        for step in (1, 2):
+            c = charts.make_canvas(theme, fonts)
+            charts.faceoff(c, data, step)
+            path = tmp_path / f"filled-{theme}-{step}.png"
+            c.fig.savefig(path)
+            assert plt.imread(path).shape[:2] == (2160, 3840)
+            groups = {a.get_gid(): a for a in c.ax.get_children() if a.get_gid()}
+            assert all(f"strip-{flow}" in groups for flow in "abc")
+            if step == 1:
+                assert "arm-a" not in groups
+            else:
+                assert all(f"arm-{flow}" in groups for flow in "abc")
+                labels = [
+                    a.get_text()
+                    for group in groups.values()
+                    if isinstance(group, charts.SvgGroup)
+                    for a in group.artists
+                    if isinstance(a, charts.Text)
+                ]
+                assert "Winner" in labels
+                assert "36.9%" in labels
+                assert "vs mix A: 1% to win" in labels
+                c.fig.savefig(tmp_path / f"filled-{theme}.svg")
+            plt.close(c.fig)
+    # Every full chart also accepts the new arms-shaped face-off evidence.
+    for draw in (charts.ladder, charts.bump, charts.intervals, charts.lanes):
+        c = charts.make_canvas("light", fonts)
+        draw(c, data)
+        c.fig.canvas.draw()
         plt.close(c.fig)
-# Every full chart also accepts the new arms-shaped face-off evidence.
-for draw in (charts.ladder, charts.bump, charts.intervals, charts.lanes):
-    c = charts.make_canvas("light", fonts)
-    draw(c, data)
-    c.fig.canvas.draw()
-    plt.close(c.fig)
-"""
-    subprocess.run(
-        [
-            "uv",
-            "run",
-            "--with",
-            "matplotlib>=3.8,<4",
-            "python",
-            "-c",
-            runner,
-            str(source),
-            str(fixture),
-            str(tmp_path),
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
     assert 'id="arm-a"' in (tmp_path / "filled-light.svg").read_text()

@@ -291,6 +291,7 @@ def ladder_result(c: Canvas, row: dict, centre: float, maximum: int) -> None:
             va="center",
         )
         if planned:
+            value.set_bbox({"facecolor": c.colors["bg"], "edgecolor": "none", "pad": 4 * 0.72})
             outline_end = 780 + max(4, planned / maximum * 480)
             label_width = value.get_window_extent(c.fig.canvas.get_renderer()).width / 2
             if 790 + length + label_width > outline_end:
