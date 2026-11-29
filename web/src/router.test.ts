@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { githubRepoPath, legacyRepoRedirect, parsePath, repoPath } from "./router";
+import { flagsmithSetupPath, githubRepoPath, legacyRepoRedirect, parsePath, repoPath } from "./router";
 
 describe("parsePath", () => {
   it("matches the landing and viewer paths", () => {
@@ -14,6 +14,12 @@ describe("parsePath", () => {
     expect(parsePath("/signin/")).toEqual({ page: "signin" });
   });
 
+  it("matches the Flagsmith setup page with or without a trailing slash", () => {
+    expect(flagsmithSetupPath).toBe("/setup-flagsmith");
+    expect(parsePath("/setup-flagsmith")).toEqual({ page: "setup-flagsmith" });
+    expect(parsePath("/setup-flagsmith/")).toEqual({ page: "setup-flagsmith" });
+  });
+
   it("matches the GitHub repos and repo details paths", () => {
     expect(parsePath("/github")).toEqual({ page: "github-repos" });
     expect(parsePath("/github/")).toEqual({ page: "github-repos" });
@@ -23,7 +29,7 @@ describe("parsePath", () => {
   });
 
   it.each([
-    "/unknown", "/signin/x", "/repo/", "/repo/x/extra", "/repo/x%2Fy", "/repo/%", "/repo/..",
+    "/unknown", "/setup-flagsmith/extra", "/signin/x", "/repo/", "/repo/x/extra", "/repo/x%2Fy", "/repo/%", "/repo/..",
     "/github/0", "/github/x", "/github/1/2", "/github/12345678901234567",
   ])("rejects %s", (path) => {
     expect(parsePath(path)).toEqual({ page: "not-found" });
