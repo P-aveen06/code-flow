@@ -82,11 +82,13 @@ the URL form. [Setup, security model and experiment](docs/GITHUB_SIGNIN.md)
 
 ### Connect Flagsmith
 
+[Step-by-step setup with screenshots](docs/FLAGSMITH_SETUP.md), for Flagsmith Cloud or Docker.
+
 Start a self-hosted Flagsmith instance with Docker Compose and set
 `EXPERIMENTATION_ENABLED=true` on its API and task processor. Create a
 `code-flow` project with Production and Development environments, then put
 your admin API key in the local `.env` as `FLAGSMITH_ADMIN_API_KEY`.
-[Official Flagsmith Compose file](https://github.com/Flagsmith/flagsmith/blob/main/docker-compose.yml) · [Environment template](.env.example)
+[code-flow Flagsmith Compose file](flagsmith/compose.yaml) · [Environment template](.env.example)
 
 ```sh
 make flagsmith-setup-dry-run
