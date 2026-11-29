@@ -123,22 +123,26 @@ pieces:
 
 def test_report_fit_requires_measured_guardrails_and_winner(tmp_path):
     config = load(SKILL / "templates/fitcheck.yaml")
-    row = plan(config, [], "bundle", None, "a", 300)
+    row = plan(config, [], "bundle", None, "a", 30_000)
     row["phase"] = "faceoff"
     row["outcomes"] = {
         "a": {
-            "n": 100,
-            "success": 98,
-            "steps": {"landing": 100, "sign_in": 99, "first_value": 98},
+            "n": 10_200,
+            "success": 10_000,
+            "steps": {"landing": 10_200, "sign_in": 10_100, "first_value": 10_000},
         },
-        "b": {"n": 100, "success": 25, "steps": {}},
-        "c": {"n": 100, "success": 25, "steps": {}},
+        "b": {"n": 9900, "success": 2500, "steps": {}},
+        "c": {"n": 9900, "success": 2500, "steps": {}},
     }
     assert faceoff(config, row)["verdict"] == "Fit"
     row["outcomes"]["a"]["steps"] = {}
     assert faceoff(config, row)["verdict"] == "Close"
-    row["outcomes"]["a"]["steps"] = {"landing": 100, "sign_in": 99, "first_value": 60}
-    row["outcomes"]["a"]["success"] = 60
+    row["outcomes"]["a"]["steps"] = {
+        "landing": 10_200,
+        "sign_in": 10_100,
+        "first_value": 6000,
+    }
+    row["outcomes"]["a"]["success"] = 6000
     result = faceoff(config, row)
     assert result["verdict"] == "Close"
     assert result["failures"] == ["first_value"]
@@ -147,3 +151,76 @@ def test_report_fit_requires_measured_guardrails_and_winner(tmp_path):
     path.write_text(json.dumps({"round": "cohort-2", "arms": row["outcomes"]}))
     with pytest.raises(ValueError, match="cohort does not match"):
         snapshot(config, row, path)
+
+
+def test_tiny_faceoff_and_duplicate_mixes_cannot_claim_fit():
+    config = load(SKILL / "templates/fitcheck.yaml")
+    row = plan(config, [], "bundle", None, "a", 30)
+    row.update(phase="faceoff", source="dry-run")
+    row["outcomes"] = {
+        arm: {
+            "n": 10,
+            "success": 10 if arm == "a" else 0,
+            "steps": dict.fromkeys(
+                (step.id for step in config.steps), 10 if arm == "a" else 0
+            ),
+        }
+        for arm in ("a", "b", "c")
+    }
+    result = faceoff(config, row)
+    assert result["verdict"] == "Close"
+    assert "30,000" in result["sampling"]
+    for data in row["outcomes"].values():
+        data.update(
+            n=data["n"] * 1000,
+            success=data["success"] * 1000,
+            steps={step: n * 1000 for step, n in data["steps"].items()},
+        )
+    assert faceoff(config, row)["verdict"] == "Fit"
+    row["mixes"]["b"] = row["mixes"]["a"].copy()
+    assert faceoff(config, row)["verdict"] == "Close"
+    row["source"] = "live"
+    assert faceoff(config, row)["verdict"] == "Pending"
+
+
+def test_ablation_stops_when_original_gap_reverses():
+    config = load(SKILL / "templates/fitcheck.yaml")
+    bundle = plan(config, [], "bundle", None, "a", 3000)
+    bundle.update(
+        status="final",
+        outcomes={
+            arm: {"n": 1000, "success": successes}
+            for arm, successes in zip(("a", "b", "c"), (800, 400, 200))
+        },
+    )
+    reset = plan(config, [bundle], "ablate", "onboarding", "a", 3000)
+    assert reset["tracked_pair"] == ["a", "b"]
+    reset.update(
+        status="final",
+        outcomes={
+            arm: {"n": 1000, "success": successes}
+            for arm, successes in zip(("a", "b", "c"), (200, 800, 400))
+        },
+    )
+    with pytest.raises(ValueError, match="Ablation has finished"):
+        plan(config, [bundle, reset], "ablate", "sign_in_placement", "a", 3000)
+    assert (
+        plan(config, [bundle, reset], "swap", "onboarding", "a", 3000)["phase"]
+        == "swap"
+    )
+
+
+def test_report_text_cannot_inject_html_or_markdown(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        (SKILL / "templates/fitcheck.yaml")
+        .read_text()
+        .replace(
+            "Example app activation", "<script>[Report](https://example.test)</script>"
+        )
+    )
+    command(tmp_path, config, "report")
+    report = (tmp_path / "mvp-fit-report.md").read_text()
+    assert "<script>" not in report
+    assert "[Report](" not in report
+    assert "&#60;script&#62;" in report

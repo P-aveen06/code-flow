@@ -11,6 +11,20 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def timestamp(value: object) -> datetime:
+    if not isinstance(value, str) or not value:
+        raise ValueError("Expected a timezone-aware ISO timestamp.")
+    try:
+        parsed = datetime.fromisoformat(
+            value[:-1] + "+00:00" if value.endswith("Z") else value
+        )
+    except ValueError:
+        raise ValueError("Expected a timezone-aware ISO timestamp.") from None
+    if parsed.utcoffset() is None:
+        raise ValueError("Expected a timezone-aware ISO timestamp.")
+    return parsed
+
+
 def write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(
@@ -45,6 +59,8 @@ class RunLog:
             raise ValueError(
                 f"Round {round_id} was not found in {self.source}."
             ) from None
+        if row.get("source") != self.source:
+            raise ValueError("Recorded round has a different traffic source.")
         if row["config"] != self.digest:
             raise ValueError(
                 "The config changed. Use a new --run-dir or restore the round's config."

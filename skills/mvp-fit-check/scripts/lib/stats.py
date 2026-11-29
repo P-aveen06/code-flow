@@ -1,7 +1,7 @@
 """Estimate journey conversion, relative lift and Bayesian win probability."""
 
 from dataclasses import dataclass
-from math import sqrt
+from math import exp, sqrt
 from random import Random
 
 THRESHOLD = 0.95
@@ -61,12 +61,31 @@ def compare(
     return chance(counts[arm], counts[against], seed)
 
 
+def sample_problem(
+    counts: dict[str, Count], planned: int, weights: dict[str, int]
+) -> str | None:
+    total = sum(count.n for count in counts.values())
+    if total < planned:
+        return f"Recorded {total:,} of {planned:,} planned exposures."
+    if any(count.n == 0 for count in counts.values()):
+        return "Every arm needs exposures."
+    expected = {arm: total * weight / 100 for arm, weight in weights.items()}
+    statistic = sum(
+        (counts[arm].n - mean) ** 2 / mean for arm, mean in expected.items()
+    )
+    # With three arms, the chi-square statistic has two degrees of freedom.
+    if exp(-statistic / 2) < 0.001:
+        return "Arm allocation differs significantly from the planned split. Investigate before advancing."
+    return None
+
+
 def decision(
     counts: dict[str, Count],
     seed: int,
     native: dict,
     control: str,
     require_runner: bool,
+    meaningful_lift: float = 0,
 ) -> dict:
     # Stable sorting preserves the control on an exact point-estimate tie.
     eligible = all(row.n for row in counts.values())
@@ -85,8 +104,14 @@ def decision(
         else None
     )
     qualified = eligible and (leader == control or versus_control >= THRESHOLD)
-    if require_runner or leader == control:
+    comparators = {runner} if require_runner or leader == control else set()
+    if comparators:
         qualified = qualified and confidence is not None and confidence >= THRESHOLD
+    if leader != control:
+        comparators.add(control)
+    if qualified:
+        gaps = [counts[leader].rate - counts[arm].rate for arm in comparators]
+        qualified = all(gap > 0 and gap >= meaningful_lift for gap in gaps)
     return {
         "leader": leader,
         "runner_up": runner,

@@ -10,6 +10,20 @@ import yaml
 
 ARMS = ("a", "b", "c")
 VERSIONS = ("today", *ARMS)
+SAMPLES = {
+    "bundle": 1000,
+    "confirm": 10_000,
+    "ablate": 10_000,
+    "swap": 10_000,
+    "faceoff": 30_000,
+}
+CONFIRM = (10_000, 30_000)
+SECRET = re.compile(
+    r"(?:\b(?:ser\.|fs_[a-z]+_|gh[pousr]_|github_pat_|sk-)[a-z0-9_-]{8,}"
+    r"|https?://[^\s/]+:[^\s/]+@|\bFLAGSMITH_(?:ADMIN_TOKEN|ENV_KEY_[ABC])\s*[:=]"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
+    re.IGNORECASE,
+)
 SLUG = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
 
@@ -31,6 +45,15 @@ class Effect:
 
 
 @dataclass(frozen=True)
+class LivePlan:
+    eligibility: str
+    completion: str
+    conversion_window_seconds: int
+    meaningful_lift: float
+    samples: dict[str, int]
+
+
+@dataclass(frozen=True)
 class Config:
     digest: str
     name: str
@@ -43,6 +66,7 @@ class Config:
     pieces: dict[str, dict[str, dict[str, Effect]]]
     seed: int
     variant_notes: dict[str, dict[str, str]]
+    live: LivePlan | None = None
 
     @property
     def flow_flag(self) -> str:
@@ -73,7 +97,7 @@ def fields(
     unknown = row.keys() - required - optional
     if missing or unknown:
         raise ValueError(
-            f"{label}: missing {sorted(missing)}; unknown {sorted(unknown)}."
+            f"{label}: missing {sorted(missing)}; {len(unknown)} unrecognized field(s)."
         )
     return row
 
@@ -116,6 +140,7 @@ def name(value: object, label: str) -> str:
 
 
 def read_step(key: str, value: object) -> Step:
+    slug(key, "step")
     row = fields(
         value, key, {"probability"}, {"median_ms", "sigma", "clicks", "dead_clicks"}
     )
@@ -133,7 +158,7 @@ def read_effects(value: object, label: str, steps: set[str]) -> dict[str, Effect
     effects = {}
     for key, params in mapping(value, label).items():
         if key not in steps and key != "all":
-            raise ValueError(f"{label} names unknown step {key!r}.")
+            raise ValueError(f"{label} names an unknown step.")
         row = fields(
             params,
             f"{label}.{key}",
@@ -161,8 +186,39 @@ class ConfigLoader(yaml.SafeLoader):
         return result
 
 
+def read_live(value: object) -> LivePlan:
+    row = fields(
+        value,
+        "live",
+        {"eligibility", "completion", "conversion_window_seconds", "meaningful_lift"},
+        {"samples"},
+    )
+    minimums = {key: size for key, size in SAMPLES.items() if key != "confirm"}
+    minimums.update({f"confirm-{index}": size for index, size in enumerate(CONFIRM, 1)})
+    sizes = fields(row.get("samples", {}), "live.samples", set(), set(minimums))
+    samples = {
+        key: integer(sizes.get(key, size), f"live.samples.{key}", size)
+        for key, size in minimums.items()
+    }
+    if not samples["bundle"] < samples["confirm-1"] < samples["confirm-2"]:
+        raise ValueError(
+            "Live bundle and confirmation samples must increase at each round."
+        )
+    return LivePlan(
+        name(row["eligibility"], "live.eligibility"),
+        name(row["completion"], "live.completion"),
+        integer(row["conversion_window_seconds"], "live.conversion_window_seconds", 1),
+        number(row["meaningful_lift"], "live.meaningful_lift", maximum=1),
+        samples,
+    )
+
+
 def load(path: Path) -> Config:
     source = path.read_bytes()
+    if SECRET.search(source.decode("utf-8")):
+        raise ValueError(
+            "Possible credentials in config. Use environment variables or an ignored .env file."
+        )
     try:
         parsed = yaml.load(source, Loader=ConfigLoader)
     except yaml.YAMLError as error:
@@ -173,7 +229,7 @@ def load(path: Path) -> Config:
         parsed,
         "config",
         {"name", "prefix", "project", "journey", "pieces", "mvp"},
-        {"success_event", "seed"},
+        {"success_event", "seed", "live"},
     )
     steps = tuple(
         read_step(key, value)
@@ -218,4 +274,5 @@ def load(path: Path) -> Config:
         pieces,
         integer(root.get("seed", 7), "seed"),
         notes,
+        read_live(root["live"]) if "live" in root else None,
     )

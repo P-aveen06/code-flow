@@ -1,17 +1,9 @@
 """Plan rounds, retain controls on ties, and carry only qualified swaps forward."""
 
-from .config import ARMS, Config
-from .stats import Count, decision
+from .config import ARMS, CONFIRM, SAMPLES, Config
+from .stats import THRESHOLD, Count, compare, decision
 
 PHASES = ("bundle", "confirm", "ablate", "swap", "faceoff")
-SAMPLES = {
-    "bundle": 1000,
-    "confirm": 10_000,
-    "ablate": 10_000,
-    "swap": 10_000,
-    "faceoff": 30_000,
-}
-CONFIRM = (10_000, 30_000)
 
 
 def counts(row: dict) -> dict[str, Count]:
@@ -24,8 +16,27 @@ def outcome(row: dict, seed: int) -> dict:
     if saved := row.get("decision"):
         return saved
     return decision(
-        counts(row), seed, row.get("native", {}), row["control"], row["phase"] != "swap"
+        counts(row),
+        seed,
+        row.get("native", {}),
+        row["control"],
+        row["phase"] != "swap",
+        row.get("meaningful_lift", 0),
     )
+
+
+def gap_persists(row: dict, seed: int) -> bool:
+    if not (pair := row.get("tracked_pair")):
+        return bool(outcome(row, seed)["winner"])
+    leader, runner = pair
+    observed = counts(row)
+    first, second = observed[leader].rate, observed[runner].rate
+    if first is None or second is None or first <= second:
+        return False
+    probability = compare(
+        observed, seed, row.get("native", {}), row["control"], leader, runner
+    )
+    return probability >= THRESHOLD and first - second >= row.get("meaningful_lift", 0)
 
 
 def bundle_history(rows: list[dict]) -> list[dict]:
@@ -65,6 +76,7 @@ def plan(
     control = lane if phase == "swap" else "a"
     mixes = {arm: dict.fromkeys(config.pieces, arm) for arm in ARMS}
     removed = []
+    tracked_pair = None
     size = SAMPLES[phase]
     reference = history[-1]["id"] if history else None
     if phase == "bundle":
@@ -94,7 +106,7 @@ def plan(
             latest_ablation is not None
             and latest_ablation["status"] == "final"
             and (
-                not outcome(latest_ablation, config.seed)["winner"]
+                not gap_persists(latest_ablation, config.seed)
                 or len(ablations) == len(config.pieces)
             )
         )
@@ -110,6 +122,7 @@ def plan(
                 raise ValueError(f"{piece} is already at today's baseline.")
             if latest_ablation:
                 reference = latest_ablation["id"]
+            tracked_pair = [winner, outcome(bundle, config.seed)["runner_up"]]
             removed.append(piece)
             for mix in mixes.values():
                 mix.update(dict.fromkeys(removed, "today"))
@@ -157,6 +170,7 @@ def plan(
         "weights": {arm: 34 if arm == control else 33 for arm in ARMS},
         "mixes": mixes,
         "removed": removed,
+        "tracked_pair": tracked_pair,
         "reference": reference,
     }
 
@@ -169,8 +183,12 @@ def check_pin(row: dict, seed: int) -> None:
         )
 
 
-def budget(pieces: int, phase: str, n: int | None) -> tuple[int, int]:
+def budget(
+    pieces: int, phase: str, n: int | None, live: dict[str, int] | None = None
+) -> tuple[int, int]:
     sizes = {**SAMPLES, "confirm": sum(CONFIRM)}
+    if live:
+        sizes = {**live, "confirm": live["confirm-1"] + live["confirm-2"]}
     rounds = {
         "bundle": 1,
         "confirm": len(CONFIRM),
