@@ -11,6 +11,8 @@ and which calls those checks guard.
 Built for the WeMakeDevs × Flagsmith Toggle Wars hackathon, Track 01
 (**Test Something Real**).
 
+[Run an MVP Fit Check on your own app](skills/mvp-fit-check) with Codex or Claude Code.
+
 ![code-flow landing page with a Flagsmith demo preview and the How Flagsmith is used section](docs/screenshots/landing.png)
 
 ## Main experiment · `flow_view`
@@ -51,6 +53,16 @@ without, a 19.4% lift (95% credible interval 8.1% to 30.8%). The cost is time:
 visitors who reached a flow waited about twice as long, because of the trip to
 GitHub. Abandonment was inconclusive. Nothing is rolled out yet.
 [Full results](docs/experiment-results.md#github_signin-experiment-results-simulated-visitors)
+
+## Run this method on your own app · MVP Fit Check skill
+
+The [MVP Fit Check skill](skills/mvp-fit-check) packages the experiment
+method for Codex and Claude Code. Bundle three versions of a user journey behind
+a Flagsmith flag, confirm close results with fresh cohorts, reset pieces to see
+what affects the gap, and test swaps in parallel lanes. A final face-off reports
+which mix to use and whether it is **Fit**, **Close**, or **Not yet** against
+your agreed MVP bar. Rehearse offline with `--dry-run` or build the standalone
+archive with `make skill-zip`.
 
 ## Run locally
 

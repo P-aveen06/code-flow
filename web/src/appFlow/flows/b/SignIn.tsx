@@ -40,16 +40,16 @@ const NOT_SET_UP = "GitHub sign-in is not set up on this server yet. You can sti
 type Method = "github" | "url";
 
 /** The sign-in panel. `placement` is "hero" beside the landing's product picture, or "section" as a card. */
-export function SignInPanelB({ placement }: { placement: "hero" | "section" }) {
+export function SignInPanelB({ placement, starting = false }: { placement: "hero" | "section"; starting?: boolean }) {
   const shared = useContext(LandingSharedContext);
   return shared
     ? <SignInPanel placement={placement} shared={shared} />
-    : <StandaloneSignInPanel placement={placement} />;
+    : <StandaloneSignInPanel placement={placement} starting={starting} />;
 }
 
 // On a landing without flow B's state, the panel reads the account and the URL import itself.
-function StandaloneSignInPanel({ placement }: { placement: "hero" | "section" }) {
-  const { me, signOut } = useMe();
+function StandaloneSignInPanel({ placement, starting }: { placement: "hero" | "section"; starting: boolean }) {
+  const { me, signOut } = useMe(!starting);
   const url = useUrlImport();
   return <SignInPanel placement={placement} shared={{ account: { me, signOut }, url }} />;
 }

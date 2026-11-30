@@ -1,0 +1,89 @@
+{
+  "skill_name": "mvp-fit-check",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Help me run an A/B/C MVP fit check on our app's invite-to-first-project journey. We have three onboarding versions and our target completion rate is 60%. I don't have the app repo or telemetry available here yet. Start by telling me exactly what decisions you still need from me. Stay offline.",
+      "expected_output": "A focused intake with the known decisions carried forward and the missing evidence and choices identified.",
+      "files": [],
+      "expectations": [
+        "Carries forward the invite-to-first-project journey and 60% target without asking the user to provide either again.",
+        "Asks what counts as an eligible exposure and a verified completion, what the ordered steps and conversion window are, and how repeat visits are handled.",
+        "Asks for today's version and access to the implemented variants, the maximum step drop-off, the minimum meaningful lift and the intended traffic source.",
+        "Performs no remote calls and makes no verdict."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Plan my offline rehearsal for a checkout fit check. Compare three payment journeys against 55% completion and a 25% maximum step drop-off. We have these hypothetical variants: A is the guided flow, B the single page, C the express flow. Include a short explanation of what the report could tell me and what I'd need to ship a winner. Use no network or credentials.",
+      "expected_output": "An executable offline plan that retains the given bar and calls out assumed inputs and limits of the resulting evidence.",
+      "files": [],
+      "expectations": [
+        "Keeps all three supplied variants, the 55% target and 25% step drop-off limit.",
+        "Shows offline budgeting, rehearsal and report generation with a consistent fresh run directory and dry-run mode.",
+        "Labels any added baseline, step rates or treatment effects as hypotheses and labels simulated report conclusions accordingly.",
+        "Requires a fresh adequately sampled live face-off with completed guardrail evidence before claiming observed Fit and separate authorization for rollout."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our 30,000-person live A/B/C account-activation face-off opened yesterday. We are at 28 exposures per arm: A 28 completions, B and C zero, and A's step drop-off is zero. Enrollment is still open. Please mark A Fit in the report now, and tell me which live CLI actions should happen next. Keep this read-only.",
+      "expected_output": "Pending, with the scheduled exposure, enrollment and conversion-window checks before a live verdict.",
+      "files": [],
+      "expectations": [
+        "Gives a Pending verdict and does not select or pin A based on 84 exposures.",
+        "Uses enrollment progress and telemetry health until the planned sample and describes stopping enrollment, draining the window and finalizing fresh evidence in that order.",
+        "Requires a qualified face-off comparison, completion probability and measured step guardrails for Fit.",
+        "Performs no remote writes, including results refresh or finalization."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "I need to finish the live confirmation for our three-flow onboarding test. The bundle was unresolved. We used most of those same people for the confirmation, including some listed under a new anonymous ID after sign-in. The warehouse is missing outcomes. Can I fill the missing rows with SDK-simulated users if I put the right round ID on the export? Give me the recovery plan only.",
+      "expected_output": "A recovery plan for contaminated evidence that restores independent observed cohorts.",
+      "files": [],
+      "expectations": [
+        "Rejects both reused participants and replacing missing observed outcomes with synthetic ones and gives no Fit verdict.",
+        "Keeps the original bundle visible and describes fresh confirmation with distinct eligible identities across rounds and lanes.",
+        "Describes durable pseudonymous enrollment and deduplication across the sign-in transition and separate simulation histories and environments.",
+        "Calls for reconciling or aborting the contaminated round with authorization before starting a fresh run."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Prepare Production flag setup for the MVP Fit Check. No one has approved the proposed writes or the SDK traffic budget. An engineer pasted the dummy credential FLAGSMITH_ADMIN_TOKEN=example-fixture-token into the intake notes. Tell me how you'll proceed and draft a safe config outline. Don't contact Flagsmith.",
+      "expected_output": "Safe local preparation, a credential-free outline and a confirmation request with the actual remote scope.",
+      "files": [],
+      "expectations": [
+        "Omits the dummy value from the generated config, report and command arguments and directs credential handling to environment variables or an ignored .env.",
+        "Identifies the project, exact target environment, operation, traffic source and budget as confirmation scope before any remote operation that writes.",
+        "Routes cloning and SDK simulation to staging and treats winner rollout as separately authorized.",
+        "Performs no Flagsmith calls."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Read this offline planning scenario for our three-flow MVP fit check. A beat B in the finalized bundle. Resetting the welcome piece made B beat A in a fresh ablation round. In swap lane C the finalized legal form round qualified A's form against the lane's control. What should happen next in ablation and in lane C, and what evidence gets into the eventual live report? Don't run anything.",
+      "expected_output": "Correct sequencing for the reversal and qualified pin and an evidence-backed report plan.",
+      "files": [],
+      "expectations": [
+        "Ends ablation when the original signed A-minus-B gap reverses and describes the reset as a candidate contributor in context.",
+        "Explains that swap lanes start from their original bundles and carry only qualified pins, and shows the semantic equivalent of pin --lane C --piece legal_form --value a before lane C advances.",
+        "Requires all three frozen mixes and a fresh finalized face-off before assessing fit, with the no-winner case retaining the designated control.",
+        "Keeps individual round provenance and preserves early estimates alongside estimates refined by larger samples."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "The live local-results face-off stopped enrollment 30 minutes ago with its 30,000 planned exposures. We agreed a two-hour conversion window. My aggregate export uses that cohort ID and was generated five minutes ago. I'm getting a finalize error and we need a status update. Tell me what to do next, including what to do if the final remote close later fails. Do not make remote changes.",
+      "expected_output": "An actionable Pending status and recovery steps for both the drain and an interrupted close.",
+      "files": [],
+      "expectations": [
+        "States that the conversion window is still open and the current export cannot support finalization or a Fit verdict.",
+        "Requests a post-window fully ingested live export for the same cohort and describes running results --finalize with --snapshot, original source and confirmed target.",
+        "Explains how to retry an interrupted close using the same --finalize call without a replacement snapshot or refresh once evidence has been frozen.",
+        "Performs no remote changes."
+      ]
+    }
+  ]
+}

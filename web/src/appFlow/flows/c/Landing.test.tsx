@@ -111,7 +111,7 @@ beforeEach(() => {
   root = createRoot(container);
   vi.mocked(useMe).mockReturnValue({ me: { status: "ready", data: signedOut }, refresh: vi.fn(), signOut: vi.fn() });
   vi.mocked(useLandingJourney).mockReturnValue(journey(null));
-  vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [] }, waking: false, reload: vi.fn() });
+  vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [] }, starting: false, reload: vi.fn() });
   vi.mocked(useUrlImport).mockReturnValue(importer());
 });
 
@@ -127,6 +127,9 @@ describe("LandingC", () => {
     expect(useLandingJourney).toHaveBeenCalledTimes(1);
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit");
     expect(control("Sign in with GitHub")).not.toBeNull();
+    expect([...container.querySelectorAll("a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""))?.getAttribute("href"))
+      .toBe("/downloads/mvp-fit-check.zip");
   });
 
   it("the sign-in button calls useSignIn().start()", async () => {
@@ -163,16 +166,17 @@ describe("LandingC", () => {
   });
 
   it("lists analyzed repositories, each opening its flow view", async () => {
-    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [demoRepo] }, waking: false, reload: vi.fn() });
+    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [demoRepo] }, starting: false, reload: vi.fn() });
     await render();
     expect(container.textContent).toContain("Flagsmith/flagsmith");
     expect(container.querySelector('a[href="/repo/Flagsmith__flagsmith"]')).not.toBeNull();
   });
 
   it("says the demo server is waking up while the repositories load", async () => {
-    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "loading" }, waking: true, reload: vi.fn() });
+    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "loading" }, starting: true, reload: vi.fn() });
     await render();
-    expect(container.textContent).toContain("Waking up the demo server (about 30 s)…");
+    expect(container.querySelector('.fc-landing__hero [role="timer"]')?.textContent).toBe("~30 s");
+    expect(container.querySelector('.fc-landing__body progress')).toBeNull();
   });
 
   it("says when no repository is analyzed yet", async () => {

@@ -11,11 +11,12 @@ export function startSignIn() {
 }
 
 // The landing card for the github_signin variant. Signed-in visitors continue on /github.
-export function SignInImport({ onSignedOut, onUseUrl }: {
+export function SignInImport({ starting = false, onSignedOut, onUseUrl }: {
+  starting?: boolean;
   onSignedOut: () => void;
   onUseUrl: () => void;
 }) {
-  const { me, signOut } = useMe();
+  const { me, signOut } = useMe(!starting);
 
   async function leave() {
     try {

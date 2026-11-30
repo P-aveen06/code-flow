@@ -1,23 +1,22 @@
 // Flow A "Guided" landing (design A1): one centred column with the main action first, then a
 // picture of the commit flow, three steps, how Flagsmith is used and the analyzed repositories.
-// The main "Sign in with GitHub" button calls useSignIn().start(), so the sign-in piece decides
-// what happens. Signed-in visitors go to their repositories instead.
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { SignInImport } from "../../../pages/SignInImport";
+// Signed-in visitors go to their repositories from the same spot in the hero.
+import { useEffect, useRef } from "react";
+import { DemoServerStartup } from "../../../pages/DemoServerStartup";
+import { flagsmithUses } from "../../../pages/LandingFlags";
 import { displaySubdir, importProgress, importSteps } from "../../../pages/importHelpers";
 import { githubReposPath, repoPath } from "../../../router";
 import type { ImportStatus, Repo, RepoStatus } from "../../../types";
 import type { RequestState } from "../../../useRequest";
-import { usePiece } from "../../AppFlowProvider";
 import { useSignIn } from "../../SignInContext";
-import { SignInSlot } from "../../SignInSlot";
 import { useLandingJourney } from "../../hooks/useLandingJourney";
 import { useLandingRepos } from "../../hooks/useLandingRepos";
 import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import type { UrlImportJob } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { LandingSignInButton } from "../../ui/LandingSignInButton";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Callout, Chip, Header, Icon } from "./kit";
 import type { IconName } from "./kit";
 import "./entry.css";
@@ -31,23 +30,7 @@ const repoStatusLabels: Record<RepoStatus, string> = {
 
 const steps = ["Sign in", "Pick a repo and branch", "Read each commit as a flow"];
 
-const flagsmithCards: { icon: IconName; title: ReactNode; text: ReactNode }[] = [
-  {
-    icon: "layers",
-    title: <><code>flow_view</code> experiment</>,
-    text: <>Overlay + summary won with a <strong>30.6% relative lift in understanding</strong> in a run with 1,300 simulated reviewers. It rolled out in Production.</>,
-  },
-  {
-    icon: "flag",
-    title: "Flag checks in the diagram",
-    text: "Finds Flagsmith and OpenFeature flag checks in the code and shows which calls they guard.",
-  },
-  {
-    icon: "code",
-    title: <code>variant_preview</code>,
-    text: "Previews flow view and layout variants in Development only.",
-  },
-];
+const flagsmithIcons: IconName[] = ["layers", "code", "flag"];
 
 type UrlImport = ReturnType<typeof useUrlImport>;
 
@@ -213,15 +196,12 @@ function RepoRow({ repo }: { repo: Repo }) {
   );
 }
 
-function AnalyzedRepos({ repos, waking }: { repos: RequestState<Repo[]>; waking: boolean }) {
+function AnalyzedRepos({ repos }: { repos: RequestState<Repo[]> }) {
   return (
     <section className="fa-card fa-landing__repos" aria-labelledby="repositories-title">
       <h2 id="repositories-title" className="fa-landing__repos-title">Analyzed repositories</h2>
       {repos.status === "loading" && (
-        <div className="fa-landing__loading">
-          <p role="status">{waking ? "Waking up the demo server (about 30 s)…" : "Loading repositories…"}</p>
-          {waking && <progress aria-label="Demo server startup" />}
-        </div>
+        <p role="status" className="fa-landing__empty">Loading repositories…</p>
       )}
       {repos.status === "error" && <p role="alert" className="fa-landing__empty">{repos.message}</p>}
       {repos.status === "ready" && (repos.data.length ? (
@@ -334,25 +314,18 @@ function FlowPreview() {
 export function LandingA() {
   // Once per landing: starts the journeys, cleans the return params, and gives the error of a failed sign-in.
   const { signinError } = useLandingJourney();
-  const signInPiece = usePiece("signin_layout");
-  const { start } = useSignIn();
-  const { me, signOut } = useMe();
-  const { repos, waking, reload } = useLandingRepos();
+  const { piece, error } = useSignIn();
+  const { repos, starting, reload } = useLandingRepos();
+  const { me, signOut } = useMe(!starting);
   const importer = useUrlImport();
-  const [urlOpen, setUrlOpen] = useState(false);
   const signedIn = me.status === "ready" && me.data.signed_in === true ? me.data : null;
-
-  // Opens the paste-a-URL form and puts the cursor in its first field.
-  function showUrlForm() {
-    setUrlOpen(true);
-    window.setTimeout(() => document.getElementById("import-url")?.focus());
-  }
+  const landingError = piece === "today" ? signinError : piece === "b" ? error : null;
 
   const account = signedIn && (
     <span className="fa-landing__account">
       <Avatar login={signedIn.login} src={signedIn.avatar_url} />
       <span className="fa-landing__login">@{signedIn.login}</span>
-      <Button variant="tertiary" size="sm" onClick={() => void signOut().catch(() => undefined)}>
+      <Button variant="tertiary" size="sm" onClick={() => void signOut().catch(() => undefined).finally(reload)}>
         Sign out <Icon name="arrow-right" size={13} />
       </Button>
     </span>
@@ -367,27 +340,23 @@ export function LandingA() {
             See how a commit changes<br />your code’s flow
           </h1>
           <p className="fa-landing__lead">Map the calls that changed in a Python commit.</p>
+          {starting && <DemoServerStartup />}
           <div className="fa-landing__actions">
             {signedIn ? (
               <Button variant="primary" to={githubReposPath}>
                 Choose a repository <Icon name="arrow-right" size={16} />
               </Button>
             ) : (
-              <Button variant="primary" onClick={start}>
+              <LandingSignInButton configured={me.status === "ready" ? me.data.configured : undefined}>
                 <Icon name="github" size={19} />
-                Sign in with GitHub
-              </Button>
+              </LandingSignInButton>
             )}
             <Button variant="secondary" to={demoPath}>
               Open the Flagsmith demo <Icon name="arrow-right" size={16} />
             </Button>
+            <SkillDownloadLink className="btn btn--secondary" />
           </div>
-          <details
-            id="public-url-form"
-            className="fa-landing__url"
-            open={urlOpen}
-            onToggle={(event) => setUrlOpen(event.currentTarget.open)}
-          >
+          <details id="public-url-form" className="fa-landing__url">
             <summary className="fa-landing__url-summary">
               or paste a public URL <Icon name="arrow-right" size={14} />
             </summary>
@@ -395,18 +364,8 @@ export function LandingA() {
               <PublicUrlForm importer={importer} />
             </div>
           </details>
+          {landingError && <Callout role="alert">{landingError}</Callout>}
         </section>
-
-        {signinError && signInPiece === "today" && <Callout role="alert">{signinError}</Callout>}
-        {/* Flow A signs in on its own page, so this slot is empty here. Other sign-in pieces fill it. */}
-        <SignInSlot
-          placement="section"
-          today={(
-            <div id="import" tabIndex={-1}>
-              <SignInImport onSignedOut={reload} onUseUrl={showUrlForm} />
-            </div>
-          )}
-        />
 
         {importer.job && (
           <ImportProgressA
@@ -431,10 +390,10 @@ export function LandingA() {
         <section className="fa-landing__flags" aria-labelledby="flags-use-title">
           <h2 id="flags-use-title" className="fa-landing__section-title">How Flagsmith is used</h2>
           <div className="fa-landing__flag-grid">
-            {flagsmithCards.map(({ icon, title, text }, index) => (
-              <article key={index} className="fa-card fa-landing__flag">
+            {flagsmithUses.map(({ title, text }, index) => (
+              <article key={title} className="fa-card fa-landing__flag">
                 <div className="fa-landing__flag-head">
-                  <span className="fa-landing__flag-icon" aria-hidden="true"><Icon name={icon} size={16} /></span>
+                  <span className="fa-landing__flag-icon" aria-hidden="true"><Icon name={flagsmithIcons[index]} size={16} /></span>
                   <h3 className="fa-landing__flag-title">{title}</h3>
                 </div>
                 <p className="fa-landing__flag-text">{text}</p>
@@ -443,7 +402,7 @@ export function LandingA() {
           </div>
         </section>
 
-        <AnalyzedRepos repos={repos} waking={waking} />
+        <AnalyzedRepos repos={repos} />
       </main>
     </>
   );

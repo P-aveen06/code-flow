@@ -52,6 +52,9 @@ describe("landing", () => {
     expect(container.querySelector('a[aria-label="Open Flagsmith/flagsmith"]')?.getAttribute("href"))
       .toBe("/repo/Flagsmith__flagsmith");
     expect(container.querySelector('a[href="#import"]')?.textContent).toBe("Analyze your own repo");
+    expect([...container.querySelectorAll("a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""))?.getAttribute("href"))
+      .toBe("/downloads/mvp-fit-check.zip");
     const form = container.querySelector<HTMLFormElement>("#import form");
     expect(form?.querySelector('label[for="import-url"]')?.textContent).toBe("GitHub repository URL");
     expect(form?.querySelector('label[for="import-subdir"]')?.textContent).toBe("Subfolder (optional)");
@@ -62,19 +65,18 @@ describe("landing", () => {
     expect(document.activeElement?.id).toBe("import-url");
   });
 
-  it("explains the Production rollout, code flag checks, and Development previews", async () => {
+  it("explains the review experiment, UI tests, and flag checks", async () => {
     await open();
 
     const strip = container.querySelector('section[aria-labelledby="flags-use-title"]');
     expect(strip?.querySelector("h2")?.textContent).toBe("How Flagsmith is used");
     const cards = Array.from(strip?.querySelectorAll("article") ?? [], (card) => card.textContent);
     expect(cards).toHaveLength(3);
-    expect(cards[0]).toContain("flow_view experiment");
-    expect(cards[0]).toContain("Overlay + summary won with a 30.6% relative lift in understanding");
-    expect(cards[0]).toContain("1,300 simulated reviewers. It rolled out in Production.");
-    expect(cards[1]).toContain("Flagsmith and OpenFeature flag checks in the code and shows which calls they guard");
-    expect(cards[2]).toContain("variant_preview");
-    expect(cards[2]).toContain("Development only");
+    expect(cards[0]).toContain("Overlay + summary saw a 30.6% relative lift");
+    expect(cards[0]).toContain("1,300 simulated reviewers and rolled out in Production.");
+    expect(cards[1]).toContain("layout, GitHub import, and end-to-end journey variants");
+    expect(cards[1]).toContain("Development can preview variants without recording exposures");
+    expect(cards[2]).toContain("Flagsmith and OpenFeature checks in Python");
   });
 
   it("keeps the hosted-demo notice off by default", async () => {
@@ -84,25 +86,37 @@ describe("landing", () => {
 });
 
 describe("hosted landing", () => {
-  it("shows the startup progress after three seconds and clears it when the list arrives", async () => {
+  it("shows a countdown in the hero immediately and clears it when the list arrives", async () => {
     vi.stubEnv("VITE_HOSTED_DEMO", "1");
     let finish!: (response: Response) => void;
     mockFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     await open();
 
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Loading repositories…");
+    expect(container.querySelector('.landing__hero [role="status"]')?.textContent).toBe("Demo server is starting");
+    expect(container.querySelector('.landing__hero [role="timer"]')?.textContent).toBe("~30 s");
+    expect(container.querySelector('.repositories [role="status"]')?.textContent).toBe("Loading repositories…");
     expect(container.querySelector('.repo-list[aria-hidden="true"]')).not.toBeNull();
     expect(container.textContent).toContain("Imports and new commits on this demo are temporary");
-    await act(async () => vi.advanceTimersByTimeAsync(2999));
-    expect(container.querySelector("progress")).toBeNull();
-    await act(async () => vi.advanceTimersByTimeAsync(1));
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Waking up the demo server (about 30 s)…");
-    expect(container.querySelector('progress[aria-label="Demo server startup"]')?.hasAttribute("value")).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(container.querySelector('.landing__hero [role="timer"]')?.textContent).toBe("~27 s");
+    expect(container.querySelector('.landing__hero progress')?.getAttribute("value")).toBe("3");
+    expect(container.querySelector('.repositories progress')).toBeNull();
     await act(async () => finish(Response.json([demo])));
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(container.querySelector("progress")).toBeNull();
     expect(container.querySelector('.repo-list[aria-hidden="true"]')).toBeNull();
     expect(container.querySelector('a[aria-label="Open Flagsmith/flagsmith"]')).not.toBeNull();
+  });
+
+  it("keeps waiting after the estimate expires", async () => {
+    vi.stubEnv("VITE_HOSTED_DEMO", "1");
+    mockFetch.mockImplementationOnce(() => new Promise(() => {}));
+    await open();
+
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(container.querySelector('.landing__hero [role="status"]')?.textContent)
+      .toBe("Still waiting for the demo server…");
+    expect(container.querySelector('.landing__hero [role="timer"]')).toBeNull();
   });
 
   it("retries network and server failures with backoff", async () => {
@@ -116,7 +130,7 @@ describe("hosted landing", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
     await act(async () => vi.advanceTimersByTimeAsync(4999));
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain("Waking up the demo server (about 30 s)…");
+    expect(container.querySelector('.landing__hero [role="timer"]')?.textContent).toBe("~24 s");
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(container.querySelector('a[aria-label="Open Flagsmith/flagsmith"]')).not.toBeNull();

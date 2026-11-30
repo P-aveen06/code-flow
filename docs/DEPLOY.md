@@ -143,6 +143,43 @@ Flagsmith/flagsmith and that this path opens the viewer at the pinned commit.
 /repo/Flagsmith__flagsmith?commit=0c37fca299b94d54760fe7fa76818d19f05bf639
 ```
 
+### Release Mix A with the Mac's Flagsmith kept private
+
+Mix A uses the Guided journey and starts GitHub sign-in from the hero. The public build
+can use this combination from build-time values while the self-hosted Flagsmith
+stays private. Live flag assignments and experiment events require a reachable
+SDK endpoint.
+
+1. Once the release code is on `main`, manually deploy that revision to Render.
+   Verify that `/api/health` and `/api/me` return JSON. If GitHub sign-in is part
+   of the release, configure the hosted GitHub App and verify that `/api/me`
+   reports `configured: true`. If GitHub is unconfigured, use the public URL form
+   in the hero. [Hosted GitHub setup](GITHUB_SIGNIN.md#4-deploy)
+2. Set `RENDER_API_ORIGIN` to the existing Render origin in the Cloudflare Pages
+   environment where this build will run. Keep
+   `CODEFLOW_WEB_ORIGIN=https://code-flow.pages.dev` on the Production Render
+   service so OAuth callbacks and session requests use the production site.
+3. Build and upload a preview from `web/`. Running Wrangler there includes
+   the Pages Function that proxies same-origin `/api` requests.
+
+   ```sh
+   cd web
+   npm ci
+   VITE_API_URL=/ VITE_HOSTED_DEMO=1 VITE_GITHUB_SIGNIN_FALLBACK=url_import \
+     VITE_FLAGSMITH_API_URL= VITE_CODEFLOW_FLAGSMITH_ENV_KEY= \
+     VITE_APP_FLOW_FALLBACK=a VITE_UI_SIGNIN_LAYOUT_FALLBACK=b npm run build
+   npx wrangler pages deploy dist --project-name code-flow --branch mix-a-preview
+   ```
+
+4. On the preview URL, verify the Guided landing, the GitHub sign-in action and public URL form,
+   the repository list, the demo viewer deep link, and JSON from `/api/health`
+   and `/api/me`. OAuth on the Production Render service returns to the
+   Production Pages origin.
+5. Record the current Pages production deployment. Deploy the verified build
+   with `--branch main` and repeat the checks on the public URL. If configured,
+   complete GitHub sign-in on the public URL. Roll back to the recorded
+   deployment in the Pages dashboard if the release fails its public checks.
+
 ## Environment variables
 
 The `VITE_*` values are public and compiled into the web bundle. Changing them
@@ -166,7 +203,9 @@ deploying and belong in your local credential store.
 | `VITE_API_URL` | Pages build | `/` with Sign in with GitHub (same-origin proxy). Otherwise the Render origin with no `/api` suffix. | No |
 | `RENDER_API_ORIGIN` | Pages secret | The Render origin, for the `/api` Pages Function. | No |
 | `VITE_GITHUB_SIGNIN_FALLBACK` | Pages build, optional | Arm shown while Flagsmith is unreachable: `url_import` (default) or `github_signin`. | No |
-| `VITE_HOSTED_DEMO` | Pages build | `1` for the restart notice and cold-start retries. Off by default. | No |
+| `VITE_APP_FLOW_FALLBACK` | Pages build, optional | Base journey when Flagsmith is unreachable. Use `a` for Guided. | No |
+| `VITE_UI_SIGNIN_LAYOUT_FALLBACK` | Pages build, optional | Sign-in layout for the fallback journey. Use `b` for Workbench. | No |
+| `VITE_HOSTED_DEMO` | Pages build | `1` for the landing countdown, restart notice and cold-start retries. Off by default. | No |
 | `VITE_FLAGSMITH_API_URL` | Pages build | Empty initially. Use the same public SDK base URL when connected. | No |
 | `VITE_CODEFLOW_FLAGSMITH_ENV_KEY` | Pages build | Empty initially. Use the Production client-side environment key when connected. | No |
 | `RENDER_OWNER_ID` | Deploy shell, API method | Render workspace ID. | No |

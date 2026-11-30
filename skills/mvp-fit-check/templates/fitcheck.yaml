@@ -1,0 +1,53 @@
+# Replace this example with the journey, designs and MVP bar you agree on.
+# Journey probabilities, durations and piece effects are simulation hypotheses.
+name: Example app activation
+prefix: activation_fit
+project: Example app
+success_event: journey_completed
+seed: 7
+
+# Example criteria only. Agree these with the product owner before any run.
+mvp:
+  target_completion: 0.50
+  max_step_dropoff: 0.30
+
+# Ordered. Probability is conditional on entering the step.
+journey:
+  landing: {probability: 0.85, median_ms: 4000, sigma: 0.4, clicks: 1, dead_clicks: 0.2}
+  sign_in: {probability: 0.82, median_ms: 9000, sigma: 0.5, clicks: 2, dead_clicks: 0.1}
+  first_value: {probability: 0.75, median_ms: 14000, sigma: 0.5, clicks: 2}
+
+# Each piece needs today's behaviour plus one implemented choice for each arm.
+# Effects are multipliers. Empty {} leaves the baseline unchanged. "all" applies
+# to every step and composes with any step-specific multiplier.
+pieces:
+  onboarding:
+    notes:
+      today: Existing welcome screen
+      a: One guided next action
+      b: A checklist with shortcuts
+      c: An inline walkthrough
+    today: {}
+    a: {first_value: {probability: 1.12, duration: 0.95}}
+    b: {first_value: {probability: 1.02, duration: 0.9}}
+    c: {first_value: {probability: 1.07}}
+  sign_in_placement:
+    notes:
+      today: Existing sign-in screen
+      a: Dedicated screen after the main CTA
+      b: Inline form on the landing screen
+      c: Dialog opened from the main CTA
+    today: {}
+    a: {sign_in: {probability: 0.98}}
+    b: {sign_in: {probability: 1.10}}
+    c: {sign_in: {probability: 1.03, dead_click_rate: 0.9}}
+
+# For live runs, agree these choices and freeze the config before enrollment.
+# Meaningful lift is an absolute rate difference (0.02 = 2 percentage points).
+# Omit samples to use the defaults shown. Increase them if the study needs it.
+# live:
+#   eligibility: First eligible signed-out session entering activation
+#   completion: First project created by the enrolled visitor
+#   conversion_window_seconds: 86400
+#   meaningful_lift: 0.02
+#   samples: {bundle: 1000, confirm-1: 10000, confirm-2: 30000, ablate: 10000, swap: 10000, faceoff: 30000}

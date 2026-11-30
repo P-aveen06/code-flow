@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_GITHUB_SIGNIN_FALLBACK?: string;
   // Flow used when Flagsmith is unavailable: a, b or c (default: today's UI).
   readonly VITE_APP_FLOW_FALLBACK?: string;
+  // Sign-in layout used with a fallback flow: a, b or c (default: the fallback flow).
+  readonly VITE_UI_SIGNIN_LAYOUT_FALLBACK?: string;
 }
 
 interface ImportMeta {

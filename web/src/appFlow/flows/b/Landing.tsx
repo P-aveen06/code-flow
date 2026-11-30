@@ -9,13 +9,17 @@ import { useLandingJourney } from "../../hooks/useLandingJourney";
 import { useLandingRepos } from "../../hooks/useLandingRepos";
 import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
+import { DemoServerStartup } from "../../../pages/DemoServerStartup";
+import { flagsmithUses } from "../../../pages/LandingFlags";
 import { SignInImport } from "../../../pages/SignInImport";
 import { displaySubdir } from "../../../pages/importHelpers";
 import { repoPath } from "../../../router";
 import type { Me, Repo, RepoStatus } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { Button } from "../../ui/Button";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { Avatar, Header, Icon, Panel, Table, TableRow } from "./kit";
+import type { IconName } from "./kit";
 import { GitHubBody, LandingSharedContext, PublicUrlForm } from "./SignIn";
 import type { Account, LandingShared, UrlImport } from "./SignIn";
 import "./entry.css";
@@ -27,11 +31,12 @@ const DEMO_COMMIT_PREFIX = "47c774b";
 const statusLabels: Record<RepoStatus, string> = {
   queued: "Queued", cloning: "Cloning…", analyzing: "Analyzing…", ready: "Ready", error: "Error",
 };
+const flagsmithIcons: IconName[] = ["flow", "columns", "flag"];
 
 export function LandingB() {
   const { signinError } = useLandingJourney();
-  const account = useMe();
   const repos = useLandingRepos();
+  const account = useMe(!repos.starting);
   const url = useUrlImport();
   const signinPiece = usePiece("signin_layout");
   // Only the cards of pieces other than "b" use this: flow B's panel has its own tabs.
@@ -58,10 +63,12 @@ export function LandingB() {
               your code’s flow
             </h1>
             <p className="fb-landing__subtitle">Map the calls that changed in a Python commit.</p>
+            {repos.starting && <DemoServerStartup />}
             <div className="fb-landing__actions">
               <Button to={`${repoPath("Flagsmith__flagsmith")}?commit=${DEMO_COMMIT_PREFIX}`}>
                 <Icon name="flow" />Open the Flagsmith demo<Icon name="arrow-right" />
               </Button>
+              <SkillDownloadLink className="btn btn--secondary" />
             </div>
             <ProductPicture />
           </div>
@@ -74,7 +81,7 @@ export function LandingB() {
                 placement="hero"
                 today={(
                   <div id="import" tabIndex={-1}>
-                    <SignInImport onSignedOut={repos.reload} onUseUrl={() => setUrlChosen(true)} />
+                    <SignInImport starting={repos.starting} onSignedOut={repos.reload} onUseUrl={() => setUrlChosen(true)} />
                   </div>
                 )}
                 elsewhere={<SignInElsewhere account={shared.account} onUseUrl={() => setUrlChosen(true)} />}
@@ -83,7 +90,7 @@ export function LandingB() {
           </div>
         </section>
         <div className="fb-landing__lower">
-          <AnalyzedRepos repos={repos.repos} waking={repos.waking} />
+          <AnalyzedRepos repos={repos.repos} />
           <FlagsNotes />
         </div>
       </main>
@@ -157,14 +164,11 @@ function PublicUrlCard({ url, onGitHub }: { url: UrlImport; onGitHub: () => void
   );
 }
 
-function AnalyzedRepos({ repos, waking }: { repos: RequestState<Repo[]>; waking: boolean }) {
+function AnalyzedRepos({ repos }: { repos: RequestState<Repo[]> }) {
   return (
     <Panel title={<span className="fb-landing__panel-title"><Icon name="repo" />Analyzed repositories</span>}>
       {repos.status === "loading" && (
-        <div className="fb-landing__loading">
-          <p role="status">{waking ? "Waking up the demo server (about 30 s)…" : "Loading repositories…"}</p>
-          {waking && <progress aria-label="Demo server startup" />}
-        </div>
+        <p role="status" className="fb-landing__note">Loading repositories…</p>
       )}
       {repos.status === "error" && <p role="alert" className="fb-signin__alert">{repos.message}</p>}
       {repos.status === "ready" && (repos.data.length > 0 ? (
@@ -216,30 +220,15 @@ function FlagsNotes() {
   return (
     <Panel title={<span className="fb-landing__panel-title"><Icon name="flag" />How Flagsmith is used</span>}>
       <ul className="fb-landing__flags">
-        <li className="fb-landing__flag">
-          <Icon name="flow" />
-          <div>
-            <h3 className="fb-landing__flag-title"><code>flow_view</code> experiment</h3>
-            <p>
-              Overlay + summary won with a <strong>30.6% relative lift</strong> in understanding among 1,300
-              simulated reviewers. Rolled out in Production.
-            </p>
-          </div>
-        </li>
-        <li className="fb-landing__flag">
-          <Icon name="flag" />
-          <div>
-            <h3 className="fb-landing__flag-title">Flag checks in the diagram</h3>
-            <p>Finds Flagsmith and OpenFeature flag checks and shows which calls they guard.</p>
-          </div>
-        </li>
-        <li className="fb-landing__flag">
-          <Icon name="columns" />
-          <div>
-            <h3 className="fb-landing__flag-title"><code>variant_preview</code></h3>
-            <p>Previews flow view and layout variants in Development only.</p>
-          </div>
-        </li>
+        {flagsmithUses.map(({ title, text }, index) => (
+          <li className="fb-landing__flag" key={title}>
+            <Icon name={flagsmithIcons[index]} />
+            <div>
+              <h3 className="fb-landing__flag-title">{title}</h3>
+              <p>{text}</p>
+            </div>
+          </li>
+        ))}
       </ul>
     </Panel>
   );

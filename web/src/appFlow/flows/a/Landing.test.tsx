@@ -57,8 +57,8 @@ function givenAccount(me: RequestState<Me>) {
   vi.mocked(useMe).mockReturnValue({ me, refresh: vi.fn(), signOut: signOutSpy });
 }
 
-function givenRepos(repos: RequestState<Repo[]>, waking = false) {
-  vi.mocked(useLandingRepos).mockReturnValue({ repos, waking, reload: vi.fn() });
+function givenRepos(repos: RequestState<Repo[]>, starting = false) {
+  vi.mocked(useLandingRepos).mockReturnValue({ repos, starting, reload: vi.fn() });
 }
 
 function givenImport(overrides: Partial<ReturnType<typeof useUrlImport>> = {}) {
@@ -117,6 +117,24 @@ describe("Flow A landing", () => {
 
     expect(startSpy).toHaveBeenCalledTimes(1);
     expect(container.querySelector("a[href*='auth/github']")).toBeNull();
+    expect([...container.querySelectorAll("a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""))?.getAttribute("href"))
+      .toBe("/downloads/mvp-fit-check.zip");
+  });
+
+  it("shows the startup countdown and a single GitHub link in the hero with Workbench sign-in", async () => {
+    givenRepos({ status: "loading" }, true);
+    vi.mocked(useSignIn).mockReturnValue({ ...useSignIn(), piece: "b" });
+    const mixed: AppFlowState = { ...appState, pieces: { ...pieces, signin_layout: "b" } };
+    await show(<LandingA />, mixed);
+
+    expect(container.querySelector(".fa-landing__hero [role='timer']")?.textContent).toBe("~30 s");
+    const links = container.querySelectorAll("a[href$='/api/auth/github/login']");
+    expect(links).toHaveLength(1);
+    expect(links[0].closest(".fa-landing__hero")).not.toBeNull();
+    expect(container.querySelector("#signin-panel")).toBeNull();
+    expect(container.querySelector("#public-url-form")).not.toBeNull();
+    expect(useMe).toHaveBeenCalledWith(false);
   });
 
   it("sends a signed-in visitor to choose a repository, with the account in the header", async () => {
@@ -198,9 +216,10 @@ describe("Flow A landing", () => {
       signin: {} as ReturnType<typeof useLandingJourney>["signin"],
     });
     const today: AppFlowState = { ...appState, pieces: { ...pieces, signin_layout: "today" } };
+    vi.mocked(useSignIn).mockReturnValue({ ...useSignIn(), piece: "today" });
     await show(<LandingA />, today);
 
     expect(container.querySelector("[role='alert']")?.textContent).toBe("GitHub sign-in was cancelled.");
-    expect(container.querySelector("#import")).not.toBeNull();
+    expect(container.querySelector(".fa-landing__hero a[href$='/api/auth/github/login']")).not.toBeNull();
   });
 });

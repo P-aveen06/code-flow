@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useStat
 import type { ReactNode } from "react";
 import { readReviewerId, useFlagSnapshot } from "../flags";
 import { useLocation } from "../router";
-import { applyPreview, experimentSwitches, NO_PREVIEW, readPreview, recordExposure, resolveFlow } from "./flags";
+import { applyPreview, experimentSwitches, NO_PREVIEW, parseFlow, readPreview, recordExposure, resolveFlow } from "./flags";
 import type { UiFlags } from "./flags";
 import { loadFonts } from "./fonts";
 import { SignInProvider } from "./SignInContext";
@@ -61,13 +61,17 @@ export function AppFlowProvider({ search, children }: { search: string; children
     () => (flags.variantPreview ? readPreview(search) : NO_PREVIEW),
     [search, flags.variantPreview],
   );
-  const decision = useMemo(() => applyPreview(
-    {
+  const decision = useMemo(() => {
+    const resolved = applyPreview({
       flow: resolveFlow(flags.reachable ? flags.appFlowFlag : undefined, import.meta.env.VITE_APP_FLOW_FALLBACK),
       uiFlags: flags.uiFlags,
-    },
-    preview,
-  ), [flags, preview]);
+    }, preview);
+    if (flags.reachable || resolved.flow === null) return resolved;
+
+    const signin = parseFlow(import.meta.env.VITE_UI_SIGNIN_LAYOUT_FALLBACK);
+    if (signin === null) return resolved;
+    return { ...resolved, pieces: { ...resolved.pieces, signin_layout: signin } };
+  }, [flags, preview]);
 
   // Exposure is recorded on the landing page only, and never for a preview visitor.
   const exposeAppFlow = pathname === "/" && !decision.preview && flags.reachable
@@ -102,7 +106,7 @@ export function AppFlowProvider({ search, children }: { search: string; children
       reviewerId,
       flow: decision.flow,
       pieces: decision.pieces,
-      exposed: !decision.preview && exposure?.reviewerId === reviewerId && exposure.exposed,
+      exposed: flags.reachable && !decision.preview && exposure?.reviewerId === reviewerId && exposure.exposed,
       preview: decision.preview,
     }
     : { ...notReady, reviewerId };

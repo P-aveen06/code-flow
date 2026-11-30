@@ -1,0 +1,82 @@
+[
+  {
+    "query": "We have three checkout designs. Run an offline mock cohort through each one and report which could meet our completion and drop-off limits.",
+    "should_trigger": true
+  },
+  {
+    "query": "We need to compare whole onboarding flows A, B and C using Flagsmith, with a 60% first-project completion target.",
+    "should_trigger": true
+  },
+  {
+    "query": "Our activation trial between three bundles was inconclusive. Help me plan the fresh, larger confirmation cohorts.",
+    "should_trigger": true
+  },
+  {
+    "query": "The full-flow A/B/C result is settled. Help me reset each piece to today's version in order and track which reset shrinks the gap.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up the three isolated swap lanes for the fit check and carry forward the finalized improvements.",
+    "should_trigger": true
+  },
+  {
+    "query": "The lane mixes are frozen. Run a new head-to-head with eligible app visitors and check our MVP bar.",
+    "should_trigger": true
+  },
+  {
+    "query": "Can you run a dry rehearsal of the reviewer journey bundle, confirm, ablation and swap process before we wire it to Flagsmith?",
+    "should_trigger": true
+  },
+  {
+    "query": "Review our exposure IDs and first-session step events before we start the live three-flow experiment for activation.",
+    "should_trigger": true
+  },
+  {
+    "query": "Our MVP Fit Check face-off has closed. Use the recorded rounds to write the verdict, drop-off and selected mix.",
+    "should_trigger": true
+  },
+  {
+    "query": "Help me close an interrupted SDK rehearsal for our three-flow checkout fit experiment and prepare a clean rerun.",
+    "should_trigger": true
+  },
+  {
+    "query": "Is my idea for a bookkeeping MVP worth building? I need customer interview questions.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a React dashboard showing funnel conversion rates from our existing analytics data.",
+    "should_trigger": false
+  },
+  {
+    "query": "How do Bayesian win probabilities differ from a p-value in an A/B test?",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a Flagsmith feature flag to hide the billing page for internal staff.",
+    "should_trigger": false
+  },
+  {
+    "query": "Roll out the previously approved winning checkout design to every Production visitor.",
+    "should_trigger": false
+  },
+  {
+    "query": "Run a two-arm email subject line experiment for our launch newsletter.",
+    "should_trigger": false
+  },
+  {
+    "query": "Why did the sign-in conversion rate drop after Tuesday's deploy? Inspect the incident logs.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a test plan for whether our new onboarding screen works on a phone.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which three app onboarding designs should we sketch for a usability interview?",
+    "should_trigger": false
+  },
+  {
+    "query": "Estimate the API budget for normal Flagsmith flag evaluations during our next release.",
+    "should_trigger": false
+  }
+]

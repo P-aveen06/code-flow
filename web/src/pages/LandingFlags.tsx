@@ -1,20 +1,29 @@
+export const flagsmithUses = [
+  {
+    title: "Experiment with review views",
+    text: <>Flagsmith assigned reviewers to one of three views and measured understanding from their answers. Overlay + summary saw a <strong>30.6% relative lift</strong> over side by side with 1,300 simulated reviewers and rolled out in Production.</>,
+  },
+  {
+    title: "Test layouts and journeys",
+    text: "Flagsmith also assigns layout, GitHub import, and end-to-end journey variants. Individual UI pieces can be switched independently, and Development can preview variants without recording exposures.",
+  },
+  {
+    title: "See which calls flags control",
+    text: "code-flow finds Flagsmith and OpenFeature checks in Python. With a Flagsmith environment connected, the viewer can show which guarded calls are active and which checks have no matching flag.",
+  },
+];
+
 export function LandingFlags() {
   return (
     <section className="landing__flags" aria-labelledby="flags-use-title">
       <h2 id="flags-use-title">How Flagsmith is used</h2>
       <div className="landing__flags-grid">
-        <article className="card">
-          <h3><code>flow_view</code> experiment</h3>
-          <p>Overlay + summary won with a <strong>30.6% relative lift in understanding</strong> in a run with 1,300 simulated reviewers. It rolled out in Production.</p>
-        </article>
-        <article className="card">
-          <h3>Flag checks in the diagram</h3>
-          <p>Finds Flagsmith and OpenFeature flag checks in the code and shows which calls they guard.</p>
-        </article>
-        <article className="card">
-          <h3><code>variant_preview</code></h3>
-          <p>Previews flow view and layout experiment variants in Development only.</p>
-        </article>
+        {flagsmithUses.map(({ title, text }) => (
+          <article className="card" key={title}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </article>
+        ))}
       </div>
     </section>
   );

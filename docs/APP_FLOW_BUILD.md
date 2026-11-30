@@ -61,8 +61,9 @@ piece(switch):
   round). Elsewhere read values with `getAllFlags()` and never record exposure.
 - **Not ready**: until Flagsmith answers or fails, `ready` is false and pages render an empty
   shell (no flash of today's UI).
-- **Flagsmith unreachable**: flow comes from `VITE_APP_FLOW_FALLBACK` (`a`/`b`/`c`, else null), all
-  pieces follow it.
+- **Flagsmith unreachable**: flow comes from `VITE_APP_FLOW_FALLBACK` (`a`/`b`/`c`, else null). If a
+  fallback flow is active, `VITE_UI_SIGNIN_LAYOUT_FALLBACK` can select its sign-in layout
+  (`a`/`b`/`c`). All other pieces follow the fallback flow. Experiment exposure is off.
 - **Preview** (only when `variant_preview` is on): URL params `?app_flow=a|b|c|off` and
   `?ui_<switch>=flow|off|a|b|c` override, are saved in `sessionStorage` under
   `code-flow:app-flow-preview` so they survive navigation, and `?app_flow=reset` clears them.
@@ -159,17 +160,17 @@ render their own header from `flows/<x>/kit.tsx`.
 
 ### Sign-in across mixed pieces
 
-- `useSignIn().start()` is what every landing's main "Sign in with GitHub" button calls:
-  `today` scrolls to `#import`; `a` navigates to `/signin`; `b` scrolls to and focuses
-  `#signin-panel`; `c` opens `SignInModalC` (rendered once at the app root by the provider).
+- In the Guided and Canvas heroes, the single sign-in button starts GitHub OAuth for
+  `today` and `b`. For `a` it opens `/signin`, and for `c` it opens `SignInModalC`
+  (rendered once at the app root by the provider).
 - Signed-in visitors see "Choose a repository" (to `/github`) instead, from `useMe()`.
-- `<SignInSlot today={...} elsewhere={...} placement="hero|section" />` sits where each landing would hold an inline
-  panel (B's hero; a section near the top in A and C; today's `#import` section). It renders
-  `today` for the today piece, `SignInPanelB` for `b`, and `elsewhere` for `a`/`c` (nothing on a
-  flow landing, whose own button calls `start()`; a small "Sign in with GitHub" card on today's).
-  `start()` from a page without `#import` or `#signin-panel` goes to the landing first.
+- The Workbench and legacy heroes use `SignInSlot` for inline sign-in. The slot renders
+  today's card for `today`, `SignInPanelB` for `b`, or a card with a button that opens
+  the page or modal for `a` and `c`. From other pages, `start()` takes `today` and
+  `b` visitors to the landing and focuses the form, panel, or hero action.
 - A failed sign-in returns to `/?signin_error=…`. With piece `a` the landing forwards it to
-  `/signin?signin_error=…`; with `c` it opens the modal showing the error; `b` shows it in the panel.
+  `/signin?signin_error=…`; with `c` it opens the modal showing the error; `b` shows it
+  on the landing.
 - When `app_flow` is on, today's landing always offers sign-in (the `github_signin` variant), since
   the tested journey starts there. With `app_flow` off, `github_signin` decides as today.
 

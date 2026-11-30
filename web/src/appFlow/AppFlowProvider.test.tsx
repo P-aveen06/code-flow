@@ -95,11 +95,29 @@ describe("readiness and fallback", () => {
   });
 
   it("is today's UI without a fallback", async () => {
+    vi.stubEnv("VITE_UI_SIGNIN_LAYOUT_FALLBACK", "b");
     snapshot.current = unreachable();
     const state = await renderApp(nextVisitor());
     expect(state).toMatchObject({ ready: true, flow: null });
-    expect(state.pieces).toMatchObject({ font_family: "today", colours: "today" });
+    expect(state.pieces).toMatchObject({ font_family: "today", colours: "today", signin_layout: "today" });
     expect(document.documentElement.hasAttribute("data-cf-font")).toBe(false);
+  });
+
+  it("uses the offline Mix A layout and gives live Flagsmith settings precedence", async () => {
+    vi.stubEnv("VITE_APP_FLOW_FALLBACK", "a");
+    vi.stubEnv("VITE_UI_SIGNIN_LAYOUT_FALLBACK", "b");
+    const search = nextVisitor();
+
+    snapshot.current = answered({ appFlow: flag(true, "c"), ui: { signin_layout: flag(true, "c") } });
+    const live = await renderApp(search);
+    expect(live).toMatchObject({ flow: "c", exposed: true, pieces: { signin_layout: "c" } });
+
+    snapshot.current = unreachable();
+    const offline = await renderApp(search);
+    expect(offline).toMatchObject({ flow: "a", exposed: false, pieces: { signin_layout: "b" } });
+    const { signin_layout: _signin, ...otherPieces } = offline.pieces;
+    expect(Object.values(otherPieces).every((piece) => piece === "a")).toBe(true);
+    expect(experiment).toHaveBeenCalledOnce();
   });
 });
 

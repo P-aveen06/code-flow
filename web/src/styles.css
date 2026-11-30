@@ -181,8 +181,36 @@ button { font: inherit; }
   letter-spacing: -0.055em;
   text-wrap: balance;
 }
-.landing__lead p { color: var(--color-text-muted); font-size: var(--text-md); }
+.landing__lead > p { color: var(--color-text-muted); font-size: var(--text-md); }
 .landing__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.demo-startup {
+  display: grid;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+.demo-startup__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.demo-startup [role="timer"] {
+  min-width: 5ch;
+  font-family: var(--font-mono);
+  text-align: end;
+}
+.demo-startup progress {
+  width: 100%;
+  height: var(--space-2);
+  accent-color: var(--color-accent);
+}
 .landing__shot {
   overflow: hidden;
   margin: 0;
@@ -279,8 +307,6 @@ button { font: inherit; }
 .import-steps [aria-current]::before { background: var(--color-accent); }
 .import-steps [data-complete="true"]::before { background: var(--color-success); }
 .state-warning { color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text)); }
-.repositories__loading { display: grid; gap: var(--space-2); color: var(--color-text-muted); }
-.repositories__loading progress { width: min(100%, 18rem); height: var(--space-2); accent-color: var(--color-accent); }
 .repo-list { margin: 0; padding: 0; list-style: none; }
 .repo-list li {
   display: flex;
@@ -1041,7 +1067,7 @@ body:has(.graph-panel--maximized) { overflow: hidden; }
   .landing { gap: var(--space-4); padding-top: var(--space-4); }
   .landing__hero, .landing__lead { gap: var(--space-3); }
   .landing__lead h1 { font-size: var(--text-2xl); }
-  .landing__lead p { font-size: var(--text-body); }
+  .landing__lead > p { font-size: var(--text-body); }
   .landing__actions .btn { font-size: var(--text-small); }
   .landing__shot-caption { padding-block: var(--space-1); }
   .landing__flags-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

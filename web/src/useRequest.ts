@@ -5,10 +5,11 @@ export type RequestState<T> =
   | { status: "ready"; data: T }
   | { status: "error"; message: string };
 
-export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>): RequestState<T> {
+export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>, enabled = true): RequestState<T> {
   const [result, setResult] = useState<{ request: typeof request; state: RequestState<T> }>();
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     request(controller.signal).then(
       (data) => {
@@ -21,7 +22,7 @@ export function useRequest<T>(request: (signal: AbortSignal) => Promise<T>): Req
       },
     );
     return () => controller.abort();
-  }, [request]);
+  }, [request, enabled]);
 
-  return result?.request === request ? result.state : { status: "loading" };
+  return enabled && result?.request === request ? result.state : { status: "loading" };
 }

@@ -51,7 +51,7 @@ beforeEach(() => {
   reload = vi.fn<() => void>();
   vi.mocked(useLandingJourney).mockReturnValue(journey());
   vi.mocked(useMe).mockReturnValue(account({ status: "ready", data: signedOut }));
-  vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [flagsmith] }, waking: false, reload });
+  vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [flagsmith] }, starting: false, reload });
   vi.mocked(useUrlImport).mockReturnValue(urlImport());
   container = document.createElement("div");
   document.body.append(container);
@@ -129,6 +129,9 @@ describe("flow B landing", () => {
     expect(container.querySelector("h1")?.textContent).toContain("See how a commit changes");
     expect(container.querySelector("h1")?.textContent).toContain("your code’s flow");
     expect(link("Open the Flagsmith demo").getAttribute("href")).toBe("/repo/Flagsmith__flagsmith?commit=47c774b");
+    expect([...container.querySelectorAll("a")]
+      .find((link) => /download the mvp fit check skill/i.test(link.textContent ?? ""))?.getAttribute("href"))
+      .toBe("/downloads/mvp-fit-check.zip");
     expect(container.querySelector(".fb-landing__shot img")?.getAttribute("src")).toBe("/four-sections-overview.webp");
     expect(container.querySelector("#signin-panel")?.closest(".fb-landing__aside")).not.toBeNull();
   });
@@ -142,7 +145,7 @@ describe("flow B landing", () => {
   });
 
   it("lists the analyzed repositories, their status, and which ones open", async () => {
-    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [flagsmith, payments, queued] }, waking: false, reload });
+    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [flagsmith, payments, queued] }, starting: false, reload });
     await open();
 
     const rows = [...container.querySelectorAll("[role=row]")].slice(1);
@@ -161,18 +164,18 @@ describe("flow B landing", () => {
   });
 
   it("says so when no repository is analyzed yet", async () => {
-    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [] }, waking: false, reload });
+    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "ready", data: [] }, starting: false, reload });
     await open();
 
     expect(container.textContent).toContain("No repositories analyzed yet. Add a GitHub repo to get started.");
   });
 
   it("explains the wait while the hosted demo server wakes up", async () => {
-    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "loading" }, waking: true, reload });
+    vi.mocked(useLandingRepos).mockReturnValue({ repos: { status: "loading" }, starting: true, reload });
     await open();
 
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Waking up the demo server (about 30 s)…");
-    expect(container.querySelector('progress[aria-label="Demo server startup"]')).not.toBeNull();
+    expect(container.querySelector('.fb-landing__hero [role="timer"]')?.textContent).toBe("~30 s");
+    expect(container.querySelector('.fb-landing__lower progress')).toBeNull();
   });
 
   it("sends a signed-in visitor to their repositories and signs out from the top bar", async () => {

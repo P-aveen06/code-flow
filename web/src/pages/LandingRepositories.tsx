@@ -8,13 +8,10 @@ const repoStatusLabels: Record<RepoStatus, string> = {
   queued: "Queued", cloning: "Cloning…", analyzing: "Analyzing…", ready: "Ready", error: "Error",
 };
 
-function RepositoryLoading({ waking }: { waking: boolean }) {
+function RepositoryLoading() {
   return (
     <>
-      <div className="repositories__loading">
-        <p role="status">{waking ? "Waking up the demo server (about 30 s)…" : "Loading repositories…"}</p>
-        {waking && <progress aria-label="Demo server startup" />}
-      </div>
+      <p role="status" className="muted">Loading repositories…</p>
       <ul className="repo-list" aria-hidden="true">
         <li className="repo-list__skeleton">
           <div className="repo-list__details"><span /><span /></div>
@@ -26,14 +23,11 @@ function RepositoryLoading({ waking }: { waking: boolean }) {
   );
 }
 
-export function LandingRepositories({ repos, waking }: {
-  repos: RequestState<Repo[]>;
-  waking: boolean;
-}) {
+export function LandingRepositories({ repos }: { repos: RequestState<Repo[]> }) {
   return (
     <section className="card repositories" aria-labelledby="repositories-title">
       <h2 id="repositories-title">Analyzed repositories</h2>
-      {repos.status === "loading" && <RepositoryLoading waking={waking} />}
+      {repos.status === "loading" && <RepositoryLoading />}
       {repos.status === "error" && <p role="alert">{repos.message}</p>}
       {repos.status === "ready" && (repos.data.length ? (
         <ul className="repo-list">

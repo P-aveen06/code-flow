@@ -1,0 +1,214 @@
+# Worked example. All simulator probabilities and durations are hypotheses.
+# This adapts code-flow's published app_flow assumptions. The seed, MVP bar,
+# simplified click model and cohort assignment are specific to this rehearsal.
+#
+# Recorded Flagsmith results with simulated reviewers, in Development:
+# - Bundle, ~1,000 reviewers: Guided 36.0%, Workbench 29.3%, Canvas 38.7%.
+#   Canvas led on point estimate with a 75.5% chance to beat Guided. Control retained.
+# - Flow-view layout confirmation, 30,000 fresh simulated reviewers: Guided 36.0%,
+#   Workbench 31.2%, Canvas 33.8%. Other pieces stayed fixed to Guided.
+# The record covers the bundle, per-piece rounds and that confirmation.
+# The full three-lane rehearsal uses new simulated data.
+# https://github.com/P-aveen06/code-flow/blob/main/docs/experiment-results.md#app_flow-experiment-which-whole-app-helps-reviewers-finish-simulated-reviewers
+name: code-flow reviewer journey
+prefix: codeflow_fit
+project: code-flow
+success_event: journey_completed
+seed: 7
+mvp:
+  target_completion: 0.34
+  max_step_dropoff: 0.45
+journey:
+  sign_in_start:
+    probability: 0.85
+    median_ms: 9000
+    sigma: 0.5
+    clicks: 1
+    dead_clicks: 0.3
+  sign_in:
+    probability: 0.92
+    median_ms: 16000
+    sigma: 0.4
+    clicks: 1
+    dead_clicks: 0.1
+  repo_pick:
+    probability: 0.96
+    median_ms: 8000
+    sigma: 0.4
+    clicks: 1
+    dead_clicks: 0.4
+  analysis:
+    probability: 0.95
+    median_ms: 14000
+    sigma: 0.4
+    clicks: 1
+    dead_clicks: 0.2
+  first_flow:
+    probability: 0.99
+    median_ms: 3000
+    sigma: 0.3
+    clicks: 0
+    dead_clicks: 0.0
+  review:
+    probability: 0.7
+    median_ms: 30000
+    sigma: 0.5
+    clicks: 1
+    dead_clicks: 0.5
+  branch_switch:
+    probability: 0.6
+    median_ms: 25000
+    sigma: 0.4
+    clicks: 5
+    dead_clicks: 0.4
+pieces:
+  flow_view_layout:
+    notes:
+      today: Current viewer
+      a: Guided viewer
+      b: Workbench viewer
+      c: Canvas viewer
+    today: {}
+    a:
+      review:
+        probability: 1.1
+        duration: 0.95
+    b:
+      review:
+        probability: 0.97
+        duration: 1.05
+    c:
+      review:
+        probability: 1.04
+        dead_click_rate: 1.1
+  landing_layout:
+    notes:
+      today: Existing sign-in card
+      a: Guided landing
+      b: Workbench landing with inline sign-in
+      c: Canvas landing
+    today: {}
+    a:
+      sign_in_start:
+        probability: 1.06
+        duration: 0.95
+        dead_click_rate: 0.9
+    b:
+      sign_in_start:
+        probability: 1.04
+        duration: 0.97
+    c:
+      sign_in_start:
+        duration: 1.05
+        dead_click_rate: 1.1
+  signin_layout:
+    notes:
+      today: Existing sign-in entry point
+      a: Dedicated sign-in page
+      b: Inline sign-in panel
+      c: Sign-in dialog
+    today: {}
+    a:
+      sign_in:
+        probability: 0.98
+        duration: 1.05
+    b:
+      sign_in:
+        duration: 0.97
+    c:
+      sign_in:
+        dead_click_rate: 1.05
+  branch_switch:
+    today: {}
+    a:
+      branch_switch:
+        duration: 0.95
+    b:
+      branch_switch:
+        duration: 0.9
+    c:
+      branch_switch:
+        probability: 1.02
+        duration: 0.95
+  repo_details_layout:
+    today: {}
+    a:
+      analysis:
+        probability: 1.03
+    b:
+      analysis:
+        probability: 0.99
+    c:
+      analysis:
+        probability: 1.02
+        dead_click_rate: 1.05
+  repos_layout:
+    today: {}
+    a:
+      repo_pick:
+        dead_click_rate: 0.9
+    b:
+      repo_pick:
+        duration: 0.97
+        dead_click_rate: 1.1
+    c:
+      repo_pick:
+        duration: 1.03
+        dead_click_rate: 0.95
+  colours:
+    today: {}
+    a: {}
+    b:
+      review:
+        duration: 0.99
+    c:
+      review:
+        probability: 1.01
+  font_family:
+    notes:
+      today: Existing font
+      a: Plus Jakarta Sans
+      b: IBM Plex Sans
+      c: Geist
+    today: {}
+    a:
+      review:
+        probability: 1.01
+        duration: 0.99
+    b:
+      review:
+        duration: 1.01
+    c:
+      review:
+        duration: 0.99
+  line_spacing:
+    today: {}
+    a:
+      review:
+        probability: 1.01
+        duration: 1.03
+    b:
+      review:
+        probability: 0.99
+        duration: 0.98
+    c: {}
+  font_weight:
+    today: {}
+    a:
+      all:
+        dead_click_rate: 0.97
+    b: {}
+    c:
+      all:
+        dead_click_rate: 1.03
+  buttons:
+    today: {}
+    a:
+      all:
+        dead_click_rate: 0.9
+    b:
+      all:
+        dead_click_rate: 1.12
+    c:
+      all:
+        dead_click_rate: 1.03

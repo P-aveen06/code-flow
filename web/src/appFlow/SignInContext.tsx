@@ -15,7 +15,7 @@ export interface SignInState {
   modalOpen: boolean;
   openModal(error?: string | null): void;
   closeModal(): void;
-  // The message for a failed sign-in: shown by the panel (b) or the modal (c).
+  // The message for a failed sign-in: shown on the landing (b) or in the modal (c).
   error: string | null;
 }
 
@@ -43,8 +43,12 @@ function readFailedSignIn(search: string): FailedSignIn | null {
   return code !== null && typeof message === "string" ? { code, message } : null;
 }
 
+function landingTarget(id: string) {
+  return document.getElementById(id) ?? document.getElementById("landing-github-action");
+}
+
 function focusElement(id: string) {
-  const element = document.getElementById(id);
+  const element = landingTarget(id);
   element?.scrollIntoView();
   element?.focus();
 }
@@ -78,7 +82,7 @@ export function SignInProvider({ piece, ready, children }: {
   const start = useCallback(() => {
     // Today's #import section and B's panel live on the landing page: go there first if needed.
     const focusOnLanding = (id: string) => {
-      if (document.getElementById(id)) {
+      if (landingTarget(id)) {
         focusElement(id);
       } else {
         focusPending.current = id;
@@ -116,7 +120,7 @@ export function SignInProvider({ piece, ready, children }: {
 
   useEffect(() => {
     const id = focusPending.current;
-    if (id === null || !document.getElementById(id)) return;
+    if (id === null || !landingTarget(id)) return;
     focusPending.current = null;
     focusElement(id);
   });

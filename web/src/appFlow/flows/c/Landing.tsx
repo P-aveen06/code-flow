@@ -1,43 +1,47 @@
 // Flow C "Canvas" landing: a full-bleed hero with a picture of commit 10483a0, then the commit
-// strip, the Flagsmith cards and the analyzed repositories. "Sign in with GitHub" calls
-// useSignIn().start(), so the sign-in piece decides what happens. The sign-in sheet is in SignIn.tsx.
+// strip, the Flagsmith cards and the analyzed repositories. The sign-in sheet is in SignIn.tsx.
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { displaySubdir } from "../../../pages/importHelpers";
-import { SignInImport } from "../../../pages/SignInImport";
+import { DemoServerStartup } from "../../../pages/DemoServerStartup";
+import { flagsmithUses } from "../../../pages/LandingFlags";
 import { githubReposPath, repoPath } from "../../../router";
 import type { Repo, RepoStatus } from "../../../types";
 import type { RequestState } from "../../../useRequest";
 import { useSignIn } from "../../SignInContext";
-import { SignInSlot } from "../../SignInSlot";
 import { useLandingJourney } from "../../hooks/useLandingJourney";
 import { useLandingRepos } from "../../hooks/useLandingRepos";
 import { useMe } from "../../hooks/useMe";
 import { useUrlImport } from "../../hooks/useUrlImport";
 import { Button } from "../../ui/Button";
+import { LandingSignInButton } from "../../ui/LandingSignInButton";
+import { SkillDownloadLink } from "../../ui/SkillDownloadLink";
 import { AvatarMenu, CanvasBackground, Header, Icon, Pill } from "./kit";
+import type { IconName } from "./kit";
 import { UrlFormC, openPublicUrlSheet } from "./SignIn";
 import "./entry.css";
 
 // The flow view of the demo repo, on the commit the hero picture shows.
 const demoPath = `${repoPath("Flagsmith__flagsmith")}?commit=10483a0`;
+const flagsmithIcons: IconName[] = ["layers", "layers", "branch"];
 
 export function LandingC() {
-  const { piece, start, openModal } = useSignIn();
+  const { piece, error, openModal } = useSignIn();
   const { signinError } = useLandingJourney();
-  const { me, signOut } = useMe();
-  const { repos, waking, reload } = useLandingRepos();
+  const { repos, starting, reload } = useLandingRepos();
+  const { me, signOut } = useMe(!starting);
   const importer = useUrlImport();
   const [urlChosen, setUrlChosen] = useState(false);
   const urlSection = useRef<HTMLElement>(null);
   const signedIn = me.status === "ready" && me.data.signed_in;
+  const landingError = piece === "today" ? signinError : piece === "b" ? error : null;
 
   useEffect(() => {
     if (urlChosen) urlSection.current?.querySelector("input")?.focus();
   }, [urlChosen]);
 
   // "paste a public URL" opens the sign-in sheet on its URL form. A sign-in piece with no sheet
-  // (today's card, B's panel, A's page) gets the URL form on this page instead.
+  // gets the URL form on this page instead.
   function pasteUrl() {
     if (piece === "c") openPublicUrlSheet(openModal);
     else setUrlChosen(true);
@@ -48,7 +52,7 @@ export function LandingC() {
       <Header
         right={me.status === "ready" && (
           // A sign-out that fails still re-reads the session in useMe, so the menu needs no error.
-          <AvatarMenu me={me.data} onSignOut={() => void signOut().catch(() => undefined)} />
+          <AvatarMenu me={me.data} onSignOut={() => void signOut().catch(() => undefined).finally(reload)} />
         )}
       />
       <main className="fc-landing">
@@ -58,6 +62,7 @@ export function LandingC() {
               See how a commit<br />changes your<br />code’s flow
             </h1>
             <p className="fc-landing__sub">Map the calls that changed in a Python commit.</p>
+            {starting && <DemoServerStartup />}
             <div className="fc-landing__actions">
               <div className="fc-landing__buttons">
                 {signedIn ? (
@@ -66,14 +71,14 @@ export function LandingC() {
                     <Icon name="arrow-right" size={16} />
                   </Button>
                 ) : (
-                  <Button variant="primary" onClick={start}>
+                  <LandingSignInButton configured={me.status === "ready" ? me.data.configured : undefined}>
                     <Icon name="github" size={16} />
-                    Sign in with GitHub
-                  </Button>
+                  </LandingSignInButton>
                 )}
                 <Button variant="secondary" to={demoPath}>Open the Flagsmith demo</Button>
               </div>
               <Button variant="tertiary" className="fc-landing__paste" onClick={pasteUrl}>paste a public URL</Button>
+              <SkillDownloadLink className="btn btn--secondary" />
             </div>
           </div>
           <ProductPicture />
@@ -81,15 +86,7 @@ export function LandingC() {
         </CanvasBackground>
 
         <div className="fc-landing__body">
-          {piece === "today" && signinError && <p role="alert" className="fc-landing__alert">{signinError}</p>}
-          <SignInSlot
-            placement="section"
-            today={(
-              <div id="import" tabIndex={-1}>
-                <SignInImport onSignedOut={reload} onUseUrl={pasteUrl} />
-              </div>
-            )}
-          />
+          {landingError && <p role="alert" className="fc-landing__alert">{landingError}</p>}
           {urlChosen && piece !== "c" && (
             <section ref={urlSection} className="fc-landing__url" aria-labelledby="fc-landing-url">
               <h2 id="fc-landing-url" className="fc-landing__heading">Analyze a public repository</h2>
@@ -119,32 +116,19 @@ export function LandingC() {
           <section className="fc-landing__section" aria-labelledby="fc-landing-flags">
             <h2 id="fc-landing-flags" className="fc-landing__heading">How Flagsmith is used</h2>
             <div className="fc-landing__flag-grid">
-              <article className="fc-landing__flag">
-                <p className="fc-landing__stat">30.6%</p>
-                <h3 className="fc-landing__flag-label"><code className="fc-landing__mono">flow_view</code> experiment</h3>
-                <p className="fc-landing__muted">
-                  Overlay + summary won with this relative lift in understanding across 1,300 simulated
-                  reviewers. Rolled out in Production.
-                </p>
-              </article>
-              <article className="fc-landing__flag">
-                <Icon name="branch" size={30} />
-                <h3 className="fc-landing__flag-title">Flag checks in the diagram</h3>
-                <p className="fc-landing__muted">
-                  Finds Flagsmith and OpenFeature flag checks in the code and shows which calls they guard.
-                </p>
-              </article>
-              <article className="fc-landing__flag">
-                <Icon name="layers" size={30} />
-                <h3 className="fc-landing__flag-title"><code className="fc-landing__mono">variant_preview</code></h3>
-                <p className="fc-landing__muted">Previews flow view and layout variants in Development only.</p>
-              </article>
+              {flagsmithUses.map(({ title, text }, index) => (
+                <article className="fc-landing__flag" key={title}>
+                  <Icon name={flagsmithIcons[index]} size={30} />
+                  <h3 className="fc-landing__flag-title">{title}</h3>
+                  <p className="fc-landing__muted">{text}</p>
+                </article>
+              ))}
             </div>
           </section>
 
           <section className="fc-landing__section" aria-labelledby="fc-landing-repos">
             <h2 id="fc-landing-repos" className="fc-landing__heading">Analyzed repositories</h2>
-            <RepoList repos={repos} waking={waking} />
+            <RepoList repos={repos} />
           </section>
         </div>
       </main>
@@ -279,14 +263,9 @@ const repoStatusLabels: Record<RepoStatus, string> = {
   queued: "Queued", cloning: "Cloning…", analyzing: "Analyzing…", ready: "Ready", error: "Error",
 };
 
-function RepoList({ repos, waking }: { repos: RequestState<Repo[]>; waking: boolean }) {
+function RepoList({ repos }: { repos: RequestState<Repo[]> }) {
   if (repos.status === "loading") {
-    return waking ? (
-      <div className="fc-landing__waking">
-        <p role="status" className="fc-landing__muted">Waking up the demo server (about 30 s)…</p>
-        <div className="fc-landing__bar" role="progressbar" aria-label="Demo server startup"><span /></div>
-      </div>
-    ) : (
+    return (
       <p role="status" className="fc-landing__muted">Loading repositories…</p>
     );
   }

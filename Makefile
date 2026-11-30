@@ -1,12 +1,13 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help install test lint dev analyze-flagsmith flagsmith-setup flagsmith-setup-dry-run flagsmith-setup-sim flagsmith-setup-app-flow flagsmith-setup-app-flow-dry-run simulate-dry-run simulate simulate-signin-dry-run simulate-signin simulate-app-flow-dry-run simulate-app-flow panel-profiles
+.PHONY: help install test lint dev analyze-flagsmith flagsmith-setup flagsmith-setup-dry-run flagsmith-setup-sim flagsmith-setup-app-flow flagsmith-setup-app-flow-dry-run simulate-dry-run simulate simulate-signin-dry-run simulate-signin simulate-app-flow-dry-run simulate-app-flow panel-profiles skill-zip
 
 help:
 	@echo "install  Install Python and web dependencies"
 	@echo "test     Run Python tests (including scripts), web build, and web tests"
 	@echo "lint     Check Python lint (including scripts) and project formatting"
+	@echo "skill-zip Package the standalone MVP Fit Check skill"
 	@echo "dev      Run the API and web dev servers (Ctrl-C stops both)"
 	@echo "analyze-flagsmith       Analyze recent commits in the Flagsmith API"
 	@echo "flagsmith-setup          Set up Flagsmith Production for the web app"
@@ -67,11 +68,26 @@ install:
 	cd simulator && uv sync
 	cd web && npm install
 
+skill-zip:
+	mkdir -p dist
+	@archive_dir=$$(mktemp -d "$(CURDIR)/dist/.skill-zip.XXXXXX") && \
+	  trap 'rm -f "$$archive_dir/mvp-fit-check.zip"; rmdir "$$archive_dir" 2>/dev/null || true' EXIT && \
+	  cd skills && zip -qr "$$archive_dir/mvp-fit-check.zip" mvp-fit-check/SKILL.md mvp-fit-check/README.md mvp-fit-check/LICENSE \
+	    mvp-fit-check/references mvp-fit-check/templates mvp-fit-check/scripts \
+	    mvp-fit-check/examples mvp-fit-check/docker mvp-fit-check/tests \
+	    -x '*/.env' '*/.env.*' '*/.runs/*' '*/.venv*/*' '*/__pycache__/*' \
+	       '*/.pytest_cache/*' '*/.ruff_cache/*' '*/.DS_Store' && \
+	  zip -q "$$archive_dir/mvp-fit-check.zip" mvp-fit-check/docker/.env.example \
+	    mvp-fit-check/templates/.env.example && \
+	  mv "$$archive_dir/mvp-fit-check.zip" "$(CURDIR)/dist/mvp-fit-check.zip"
+	mkdir -p web/public/downloads && cp dist/mvp-fit-check.zip web/public/downloads/mvp-fit-check.zip
+
 test:
 	cd analyzer && uv run pytest
 	cd server && uv run pytest
 	cd server && uv run pytest ../scripts/tests
 	cd simulator && uv run pytest
+	cd simulator && uv run pytest ../skills/mvp-fit-check/tests
 	cd web && npm run build
 	cd web && npm test
 
@@ -79,6 +95,7 @@ lint:
 	cd analyzer && uv run ruff check . && uv run ruff format --check .
 	cd server && uv run ruff check . ../scripts && uv run ruff format --check .
 	cd simulator && uv run ruff check . && uv run ruff format --check .
+	uv run --project simulator ruff check --target-version py310 skills/mvp-fit-check && uv run --project simulator ruff format --check --target-version py310 skills/mvp-fit-check
 
 dev:
 	@set -m; \

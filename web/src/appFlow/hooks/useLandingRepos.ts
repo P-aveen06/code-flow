@@ -12,11 +12,10 @@ export function announceReposChanged() {
 }
 
 // The analyzed repositories on the landing. Reloads after an import changes and every 5 s
-// while one runs; on the hosted demo it says the server is waking up after 3 s.
-export function useLandingRepos(): { repos: RequestState<Repo[]>; waking: boolean; reload(): void } {
+// while one runs. Only the first hosted load can show the server startup estimate.
+export function useLandingRepos(): { repos: RequestState<Repo[]>; starting: boolean; reload(): void } {
   const hosted = import.meta.env.VITE_HOSTED_DEMO === "1";
   const [revision, setRevision] = useState(0);
-  const [waking, setWaking] = useState(false);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   const loadRepos = useCallback((signal: AbortSignal) => (
     hosted ? fetchHostedRepos(signal) : fetchRepos(signal)
@@ -29,17 +28,10 @@ export function useLandingRepos(): { repos: RequestState<Repo[]>; waking: boolea
   }, [reload]);
 
   useEffect(() => {
-    setWaking(false);
-    if (!hosted || repos.status !== "loading") return;
-    const timer = window.setTimeout(() => setWaking(true), 3000);
-    return () => window.clearTimeout(timer);
-  }, [hosted, loadRepos, repos.status]);
-
-  useEffect(() => {
     if (repos.status !== "ready" || repos.data.every(({ status }) => status === "ready" || status === "error")) return;
     const timer = window.setTimeout(() => reload(), 5000);
     return () => window.clearTimeout(timer);
   }, [repos, reload]);
 
-  return { repos, waking, reload };
+  return { repos, starting: hosted && revision === 0 && repos.status === "loading", reload };
 }

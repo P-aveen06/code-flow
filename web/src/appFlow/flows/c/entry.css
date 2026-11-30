@@ -13,6 +13,13 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+@media (min-width: 1280px) {
+  .fc-landing__hero:has(.demo-startup) {
+    padding-bottom: var(--space-6);
+    box-sizing: content-box;
+  }
+}
+
 .fc-landing__lead {
   position: absolute;
   top: 68px;
@@ -423,19 +430,6 @@
   background: var(--color-canvas);
 }
 
-.fc-landing__stat {
-  margin: 0;
-  font-size: var(--text-h1);
-  font-weight: var(--weight-heading);
-  line-height: var(--leading-heading);
-}
-
-.fc-landing__flag-label {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-label);
-}
-
 .fc-landing__flag-title {
   margin: 0;
   font-size: var(--text-h3);
@@ -490,26 +484,6 @@
 .fc-landing__paste.btn,
 .fc-signin__link.btn {
   padding: 0 2px;
-}
-
-.fc-landing__waking {
-  display: grid;
-  gap: 8px;
-}
-
-.fc-landing__bar {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-sunken);
-  overflow: hidden;
-}
-
-.fc-landing__bar > span {
-  display: block;
-  width: 25%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-text);
 }
 
 /* Sign-in sheet and the URL form (also used on the landing for other sign-in pieces) */
